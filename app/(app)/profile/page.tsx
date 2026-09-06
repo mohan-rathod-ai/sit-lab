@@ -26,15 +26,54 @@ const THEMES = [
 ];
 
 const AI_MODELS = [
-  { value: 'meta-llama/llama-3.2-3b-instruct:free',       label: 'Llama 3.2 3B (Free) ⚡ Fast'      },
-  { value: 'meta-llama/llama-3.1-8b-instruct:free',       label: 'Llama 3.1 8B (Free) 🧠 Smart'     },
-  { value: 'google/gemma-2-9b-it:free',                   label: 'Google Gemma 2 9B (Free)'          },
-  { value: 'google/gemma-3-1b-it:free',                   label: 'Google Gemma 3 1B (Free) ⚡'        },
-  { value: 'deepseek/deepseek-r1-0528-qwen3-8b:free',     label: 'DeepSeek R1 8B (Free) 🔬'          },
-  { value: 'qwen/qwen-2-7b-instruct:free',                label: 'Qwen 2 7B (Free)'                  },
-  { value: 'microsoft/phi-3-mini-128k-instruct:free',     label: 'Microsoft Phi-3 Mini (Free)'       },
-  { value: 'mistralai/mistral-small-3.2-24b-instruct:free', label: 'Mistral Small 24B (Free) 🧠'     },
-  { value: 'custom',                                      label: 'Custom model...'                   },
+  // ── FREE MODELS ────────────────────────────────────────────────────────
+  { value: 'meta-llama/llama-3.2-3b-instruct:free',               label: '🆓 Llama 3.2 3B  — Fast & Free'         },
+  { value: 'meta-llama/llama-3.1-8b-instruct:free',               label: '🆓 Llama 3.1 8B  — Smart & Free'        },
+  { value: 'meta-llama/llama-3.3-70b-instruct:free',              label: '🆓 Llama 3.3 70B — Best Free'           },
+  { value: 'google/gemma-2-9b-it:free',                           label: '🆓 Google Gemma 2 9B — Free'            },
+  { value: 'google/gemma-3-1b-it:free',                           label: '🆓 Google Gemma 3 1B — Tiny & Fast'     },
+  { value: 'google/gemma-3-12b-it:free',                          label: '🆓 Google Gemma 3 12B — Free'           },
+  { value: 'google/gemma-3-27b-it:free',                          label: '🆓 Google Gemma 3 27B — Free Large'     },
+  { value: 'deepseek/deepseek-r1-0528:free',                      label: '🆓 DeepSeek R1 — Reasoning Free'        },
+  { value: 'deepseek/deepseek-r1-0528-qwen3-8b:free',             label: '🆓 DeepSeek R1 Qwen3 8B — Free'        },
+  { value: 'deepseek/deepseek-chat-v3-0324:free',                 label: '🆓 DeepSeek V3 Chat — Free'             },
+  { value: 'qwen/qwen-2-7b-instruct:free',                        label: '🆓 Qwen 2 7B — Free'                    },
+  { value: 'qwen/qwen3-8b:free',                                  label: '🆓 Qwen 3 8B — Free'                    },
+  { value: 'qwen/qwen3-14b:free',                                 label: '🆓 Qwen 3 14B — Free'                   },
+  { value: 'qwen/qwen3-30b-a3b:free',                             label: '🆓 Qwen 3 30B MoE — Free'              },
+  { value: 'mistralai/mistral-small-3.2-24b-instruct:free',       label: '🆓 Mistral Small 24B — Free'            },
+  { value: 'mistralai/devstral-small:free',                       label: '🆓 Mistral Devstral — Code Free'        },
+  { value: 'microsoft/phi-3-mini-128k-instruct:free',             label: '🆓 Phi-3 Mini 128k — Free'              },
+  { value: 'microsoft/phi-3-medium-128k-instruct:free',           label: '🆓 Phi-3 Medium 128k — Free'            },
+  { value: 'microsoft/phi-4:free',                                label: '🆓 Phi-4 — Free'                        },
+  { value: 'nvidia/llama-3.1-nemotron-70b-instruct:free',         label: '🆓 NVIDIA Nemotron 70B — Free'          },
+  // ── PAID — OPENAI ──────────────────────────────────────────────────────
+  { value: 'openai/gpt-4o',                                       label: '💎 GPT-4o — OpenAI'                      },
+  { value: 'openai/gpt-4o-mini',                                  label: '💎 GPT-4o Mini — OpenAI'                 },
+  { value: 'openai/gpt-4.1',                                      label: '💎 GPT-4.1 — OpenAI'                     },
+  { value: 'openai/gpt-4.1-mini',                                 label: '💎 GPT-4.1 Mini — OpenAI'               },
+  { value: 'openai/o3-mini',                                      label: '💎 o3 Mini — OpenAI Reasoning'           },
+  { value: 'openai/o4-mini',                                      label: '💎 o4 Mini — OpenAI Reasoning'           },
+  // ── PAID — ANTHROPIC ───────────────────────────────────────────────────
+  { value: 'anthropic/claude-opus-4',                             label: '💎 Claude Opus 4 — Best'                 },
+  { value: 'anthropic/claude-sonnet-4-5',                         label: '💎 Claude Sonnet 4.5'                    },
+  { value: 'anthropic/claude-sonnet-4',                           label: '💎 Claude Sonnet 4'                      },
+  { value: 'anthropic/claude-haiku-3-5',                          label: '💎 Claude Haiku 3.5 — Fast'              },
+  // ── PAID — GOOGLE ──────────────────────────────────────────────────────
+  { value: 'google/gemini-2.5-pro',                               label: '💎 Gemini 2.5 Pro — Google'              },
+  { value: 'google/gemini-2.5-flash',                             label: '💎 Gemini 2.5 Flash — Google'            },
+  { value: 'google/gemini-2.0-flash-001',                         label: '💎 Gemini 2.0 Flash — Google'            },
+  // ── PAID — META LLAMA ──────────────────────────────────────────────────
+  { value: 'meta-llama/llama-3.1-405b-instruct',                  label: '💎 Llama 3.1 405B — Largest'            },
+  { value: 'meta-llama/llama-3.3-70b-instruct',                   label: '💎 Llama 3.3 70B — Paid'                },
+  // ── PAID — DEEPSEEK ────────────────────────────────────────────────────
+  { value: 'deepseek/deepseek-r1',                                label: '💎 DeepSeek R1 — Full Reasoning'         },
+  { value: 'deepseek/deepseek-chat',                              label: '💎 DeepSeek V3 Chat — Paid'              },
+  // ── PAID — MISTRAL ─────────────────────────────────────────────────────
+  { value: 'mistralai/mistral-large',                             label: '💎 Mistral Large 2'                      },
+  { value: 'mistralai/codestral-2501',                            label: '💎 Mistral Codestral — Code'             },
+  // ── CUSTOM ─────────────────────────────────────────────────────────────
+  { value: 'custom',                                              label: '⚙️ Custom model ID...'                   },
 ];
 
 export default function ProfilePage() {

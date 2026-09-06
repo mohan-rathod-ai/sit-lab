@@ -1,0 +1,55 @@
+{
+  "packageId": "com.classflow.student",
+  "host": "pt-sit.vercel.app",
+  "name": "ClassFlow AI",
+  "launcherName": "ClassFlow AI",
+  "display": "standalone",
+  "themeColor": "#0F0F1A",
+  "navigationColor": "#0F0F1A",
+  "navigationColorDark": "#0F0F1A",
+  "navigationDividerColor": "#7C3AED",
+  "navigationDividerColorDark": "#7C3AED",
+  "backgroundColor": "#0F0F1A",
+  "enableNotifications": true,
+  "startUrl": "/home",
+  "iconUrl": "https://pt-sit.vercel.app/icon-512.png",
+  "maskableIconUrl": "https://pt-sit.vercel.app/icon-512.png",
+  "monochromeIconUrl": "https://pt-sit.vercel.app/icon-512.png",
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "orientation": "portrait",
+  "shortcuts": [
+    {
+      "name": "Schedule",
+      "short_name": "Schedule",
+      "url": "/schedule",
+      "icons": []
+    },
+    {
+      "name": "Tasks",
+      "short_name": "Tasks",
+      "url": "/tasks",
+      "icons": []
+    },
+    {
+      "name": "Attendance",
+      "short_name": "Attendance",
+      "url": "/attendance",
+      "icons": []
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://classflow-student.vercel.app/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": { "enabled": false },
+    "playBilling": { "enabled": false }
+  },
+  "alphaDependencies": { "enabled": false },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://classflow-student.vercel.app/",
+  "minSdkVersion": 21,
+  "fingerprints": []
+}

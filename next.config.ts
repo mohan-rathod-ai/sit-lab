@@ -1,23 +1,17 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Optimize images
+  // Static export for Capacitor APK
+  output: 'export',
+  trailingSlash: true,
+
+  // Required for static export (no image optimization server)
   images: {
     unoptimized: true,
   },
-  // Security and performance headers
-  async headers() {
-    return [
-      {
-        source: '/(.*)',
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        ],
-      },
-    ];
-  },
+
+  // Turbopack config — required for Next.js 16
+  turbopack: {},
 };
 
 export default nextConfig;

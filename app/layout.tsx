@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { AppProvider } from '@/lib/app-context';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+import { APKInstallBanner } from '@/components/layout/APKInstallBanner';
 
 export const metadata: Metadata = {
   title: 'ClassFlow AI — Your Student OS',
@@ -28,13 +26,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Inter font loaded via CSS @import in globals.css — avoids next/font/google Turbopack build issues */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body className={inter.variable} suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <AppProvider>
           <ThemeProvider>
             {children}
+            <APKInstallBanner />
           </ThemeProvider>
         </AppProvider>
       </body>

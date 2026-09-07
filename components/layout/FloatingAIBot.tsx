@@ -1,0 +1,586 @@
+'use client';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { X, Send, Globe, Sparkles, Bot, ChevronDown, Link as LinkIcon, Loader2, RotateCcw } from 'lucide-react';
+import { useApp } from '@/lib/app-context';
+import { sendAIMessage, fetchAndSummarizeURL, type AIMessage } from '@/lib/ai-client';
+
+interface ChatMsg {
+  role: 'user' | 'assistant';
+  content: string;
+  note?: string;
+  modelUsed?: string;
+}
+
+interface ConfettiPiece {
+  id: number;
+  x: number;
+  color: string;
+  animIndex: number;
+  size: number;
+  shape: 'circle' | 'rect' | 'star';
+}
+
+const CONFETTI_COLORS = ['#7C3AED', '#A855F7', '#EC4899', '#F59E0B', '#10B981', '#3B82F6', '#EF4444'];
+
+const QUICK_PROMPTS = [
+  '📅 What should I study today?',
+  '📊 How is my attendance?',
+  '🧠 Explain Data Structures',
+  '💡 Motivate me to study!',
+  '📝 Create a revision plan',
+  '🎯 Tips for exam prep',
+];
+
+function ConfettiParticle({ piece }: { piece: ConfettiPiece }) {
+  const animNames = ['confetti-1', 'confetti-2', 'confetti-3', 'confetti-4', 'confetti-5'];
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: piece.x + '%',
+        bottom: '50%',
+        width: piece.shape === 'rect' ? piece.size * 1.5 : piece.size,
+        height: piece.size,
+        borderRadius: piece.shape === 'circle' ? '50%' : piece.shape === 'rect' ? 3 : '50%',
+        background: piece.color,
+        animation: `${animNames[piece.animIndex]} 0.8s ease-out forwards`,
+        pointerEvents: 'none',
+        zIndex: 999,
+      }}
+    />
+  );
+}
+
+export function FloatingAIBot() {
+  const { data } = useApp();
+  const [isOpen, setIsOpen] = useState(false);
+  const [mode, setMode] = useState<'chat' | 'browser'>('chat');
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [input, setInput] = useState('');
+  const [browserUrl, setBrowserUrl] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
+  const [botCelebrating, setBotCelebrating] = useState(false);
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const confettiIdRef = useRef(0);
+
+  const apiKey = data?.settings?.aiApiKey || '';
+  const aiModel = data?.settings?.aiModel || 'meta-llama/llama-3.2-3b-instruct:free';
+
+  useEffect(() => {
+    if (isOpen) {
+      setDrawerVisible(true);
+      setTimeout(() => inputRef.current?.focus(), 400);
+    } else {
+      setDrawerVisible(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
+
+  const spawnConfetti = useCallback(() => {
+    const pieces: ConfettiPiece[] = Array.from({ length: 16 }, (_, i) => ({
+      id: confettiIdRef.current++,
+      x: 10 + Math.random() * 80,
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+      animIndex: Math.floor(Math.random() * 5),
+      size: 6 + Math.random() * 8,
+      shape: (['circle', 'rect', 'star'] as const)[Math.floor(Math.random() * 3)],
+    }));
+    setConfetti(pieces);
+    setBotCelebrating(true);
+    setTimeout(() => {
+      setConfetti([]);
+      setBotCelebrating(false);
+    }, 900);
+  }, []);
+
+  const sendMessage = useCallback(async (msg?: string) => {
+    const userText = (msg || input).trim();
+    if (!userText || isLoading) return;
+    setInput('');
+
+    const userMsg: ChatMsg = { role: 'user', content: userText };
+    setMessages((prev) => [...prev, userMsg]);
+    setIsLoading(true);
+
+    const historyForAI: AIMessage[] = messages
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const result = await sendAIMessage(apiKey, aiModel, [...historyForAI, { role: 'user', content: userText }]);
+
+    const assistantMsg: ChatMsg = {
+      role: 'assistant',
+      content: result.content || result.error || '❌ No response received.',
+      note: result.note,
+      modelUsed: result.modelUsed,
+    };
+    setMessages((prev) => [...prev, assistantMsg]);
+    setIsLoading(false);
+
+    if (result.content) spawnConfetti();
+  }, [input, isLoading, messages, apiKey, aiModel, spawnConfetti]);
+
+  const fetchURL = useCallback(async () => {
+    const url = browserUrl.trim();
+    if (!url || isLoading) return;
+    if (!url.startsWith('http')) {
+      setBrowserUrl('https://' + url);
+      return;
+    }
+    setIsLoading(true);
+    const userMsg: ChatMsg = { role: 'user', content: `🌐 Fetching and summarizing: ${url}` };
+    setMessages((prev) => [...prev, userMsg]);
+    setMode('chat');
+
+    const result = await fetchAndSummarizeURL(url, apiKey, aiModel);
+    const assistantMsg: ChatMsg = {
+      role: 'assistant',
+      content: result.content || result.error || '❌ Could not fetch that page.',
+      note: result.note,
+      modelUsed: result.modelUsed,
+    };
+    setMessages((prev) => [...prev, assistantMsg]);
+    setIsLoading(false);
+    setBrowserUrl('');
+    if (result.content) spawnConfetti();
+  }, [browserUrl, isLoading, apiKey, aiModel, spawnConfetti]);
+
+  const clearChat = () => setMessages([]);
+
+  const handleClose = () => {
+    setIsOpen(false);
+  };
+
+  return (
+    <>
+      {/* ── Floating Button ── */}
+      <div
+        style={{
+          position: 'fixed',
+          bottom: 'calc(var(--nav-height) + 16px)',
+          right: 20,
+          zIndex: 45,
+        }}
+      >
+        {/* Ripple rings */}
+        {!isOpen && (
+          <>
+            <div style={{
+              position: 'absolute',
+              inset: -8,
+              borderRadius: '50%',
+              border: '2px solid rgba(var(--accent-rgb), 0.4)',
+              animation: 'ripple 2s ease-out infinite',
+            }} />
+            <div style={{
+              position: 'absolute',
+              inset: -4,
+              borderRadius: '50%',
+              border: '1.5px solid rgba(var(--accent-rgb), 0.3)',
+              animation: 'ripple 2s ease-out infinite',
+              animationDelay: '0.5s',
+            }} />
+          </>
+        )}
+
+        <button
+          onClick={() => setIsOpen((o) => !o)}
+          aria-label="Open AI Assistant"
+          style={{
+            width: 58,
+            height: 58,
+            borderRadius: '50%',
+            background: `linear-gradient(135deg, var(--accent) 0%, #A855F7 100%)`,
+            border: 'none',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 8px 32px rgba(var(--accent-rgb), 0.5), 0 2px 8px rgba(0,0,0,0.2)',
+            transition: 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease',
+            transform: isOpen ? 'scale(0.9) rotate(10deg)' : 'scale(1)',
+            animation: isOpen ? 'none' : botCelebrating ? 'celebrate 0.6s ease' : 'float 3s ease-in-out infinite',
+            position: 'relative',
+          }}
+        >
+          {/* Confetti */}
+          {confetti.map((p) => <ConfettiParticle key={p.id} piece={p} />)}
+
+          {isOpen ? (
+            <X size={22} color="white" />
+          ) : (
+            <span style={{ fontSize: 26, lineHeight: 1 }}>🤖</span>
+          )}
+
+          {/* Unread dot */}
+          {!isOpen && messages.length > 0 && (
+            <div style={{
+              position: 'absolute',
+              top: 2,
+              right: 2,
+              width: 12,
+              height: 12,
+              borderRadius: '50%',
+              background: '#10B981',
+              border: '2px solid white',
+              animation: 'ping 1.5s ease-in-out infinite',
+            }} />
+          )}
+        </button>
+      </div>
+
+      {/* ── Chat Drawer ── */}
+      {drawerVisible && (
+        <>
+          {/* Backdrop */}
+          <div
+            onClick={handleClose}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0,0,0,0.5)',
+              zIndex: 46,
+              animation: 'fadeIn 0.2s ease',
+              backdropFilter: 'blur(4px)',
+            }}
+          />
+
+          {/* Drawer */}
+          <div
+            style={{
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              zIndex: 47,
+              background: 'var(--bg-surface)',
+              borderRadius: '24px 24px 0 0',
+              maxHeight: '88vh',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 -8px 40px rgba(0,0,0,0.3)',
+              animation: isOpen ? 'slideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1)' : 'slideDown 0.3s ease',
+            }}
+          >
+            {/* Drag handle */}
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px' }}>
+              <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--border-strong)' }} />
+            </div>
+
+            {/* Header */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '8px 20px 14px',
+              borderBottom: '1px solid var(--border)',
+            }}>
+              <div style={{
+                width: 44,
+                height: 44,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, var(--accent), #A855F7)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 22,
+                boxShadow: '0 4px 16px rgba(var(--accent-rgb), 0.4)',
+                animation: 'float-gentle 3s ease-in-out infinite',
+                flexShrink: 0,
+              }}>
+                🤖
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>
+                  ClassFlow AI
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
+                  {apiKey ? 'Ready to help · Browser & Chat' : 'Set API key in Profile'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {messages.length > 0 && (
+                  <button onClick={clearChat} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 6, borderRadius: 8, display: 'flex', alignItems: 'center' }}>
+                    <RotateCcw size={16} />
+                  </button>
+                )}
+                <button onClick={handleClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 6, borderRadius: 8, display: 'flex', alignItems: 'center' }}>
+                  <ChevronDown size={20} />
+                </button>
+              </div>
+            </div>
+
+            {/* Mode Tabs */}
+            <div style={{ display: 'flex', gap: 6, padding: '12px 20px 0' }}>
+              {[
+                { id: 'chat', icon: <Bot size={14} />, label: 'AI Chat' },
+                { id: 'browser', icon: <Globe size={14} />, label: 'Browse & Extract' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setMode(tab.id as 'chat' | 'browser')}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    padding: '8px',
+                    borderRadius: 10,
+                    border: `1.5px solid ${mode === tab.id ? 'var(--accent)' : 'var(--border)'}`,
+                    background: mode === tab.id ? 'rgba(var(--accent-rgb), 0.12)' : 'transparent',
+                    color: mode === tab.id ? 'var(--accent)' : 'var(--text-secondary)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                  }}
+                >
+                  {tab.icon} {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Browser Mode */}
+            {mode === 'browser' && (
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 8, fontWeight: 600 }}>
+                  🌐 Enter a URL — AI will fetch and summarize the page
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--bg-base)', borderRadius: 12, border: '1.5px solid var(--border)' }}>
+                    <LinkIcon size={14} color="var(--text-tertiary)" />
+                    <input
+                      type="url"
+                      placeholder="https://example.com/notes..."
+                      value={browserUrl}
+                      onChange={(e) => setBrowserUrl(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && fetchURL()}
+                      style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13, color: 'var(--text-primary)', fontFamily: 'Inter, sans-serif' }}
+                    />
+                  </div>
+                  <button
+                    onClick={fetchURL}
+                    disabled={isLoading || !browserUrl.trim()}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 12,
+                      background: isLoading || !browserUrl.trim() ? 'var(--border)' : 'var(--accent)',
+                      border: 'none',
+                      cursor: isLoading || !browserUrl.trim() ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    {isLoading ? <Loader2 size={16} color="white" style={{ animation: 'spin 1s linear infinite' }} /> : <Globe size={16} color="white" />}
+                  </button>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6 }}>
+                  Works with Wikipedia, study notes, docs, articles, and more
+                </div>
+              </div>
+            )}
+
+            {/* Messages */}
+            <div style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '16px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              minHeight: 120,
+            }}>
+              {messages.length === 0 && (
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 40, marginBottom: 8, animation: 'float 3s ease-in-out infinite' }}>🤖</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+                    Hey Mohan! Ready to help 🎓
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 16 }}>
+                    Ask me anything — study tips, concepts, schedules, or paste a URL!
+                  </div>
+                  {!apiKey && (
+                    <div style={{ padding: '10px 14px', background: '#FEF3C7', borderRadius: 10, fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+                      ⚠️ Set your OpenRouter API key in <strong>Profile → AI Assistant</strong> to enable AI
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+                    {QUICK_PROMPTS.map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => sendMessage(p)}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: 'var(--radius-pill)',
+                          background: 'rgba(var(--accent-rgb), 0.08)',
+                          border: '1px solid rgba(var(--accent-rgb), 0.2)',
+                          color: 'var(--accent)',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          transition: 'all 0.2s ease',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {messages.map((msg, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end' }}>
+                  {msg.role === 'assistant' && (
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent), #A855F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>
+                      🤖
+                    </div>
+                  )}
+                  <div style={{ maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{
+                      padding: '10px 14px',
+                      borderRadius: msg.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+                      background: msg.role === 'user'
+                        ? 'linear-gradient(135deg, var(--accent), #A855F7)'
+                        : 'var(--bg-base)',
+                      color: msg.role === 'user' ? 'white' : 'var(--text-primary)',
+                      fontSize: 13,
+                      lineHeight: 1.6,
+                      border: msg.role === 'assistant' ? '1px solid var(--border)' : 'none',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      boxShadow: msg.role === 'user' ? '0 4px 16px rgba(var(--accent-rgb), 0.3)' : 'var(--shadow-sm)',
+                      animation: 'fadeUp 0.3s ease both',
+                    }}>
+                      {msg.content}
+                    </div>
+                    {msg.note && (
+                      <div style={{ fontSize: 10, color: 'var(--text-tertiary)', paddingLeft: 4 }}>{msg.note}</div>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {isLoading && (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent), #A855F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>
+                    🤖
+                  </div>
+                  <div style={{
+                    display: 'flex',
+                    gap: 5,
+                    padding: '12px 16px',
+                    background: 'var(--bg-base)',
+                    borderRadius: '16px 16px 16px 4px',
+                    border: '1px solid var(--border)',
+                    alignItems: 'center',
+                  }}>
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        background: 'var(--accent)',
+                        animation: `bounce-dot 1.2s ease-in-out infinite`,
+                        animationDelay: `${i * 0.2}s`,
+                        opacity: 0.7,
+                      }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Input */}
+            <div style={{
+              padding: '12px 20px',
+              paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
+              borderTop: '1px solid var(--border)',
+              display: 'flex',
+              gap: 10,
+              alignItems: 'center',
+              background: 'var(--bg-surface)',
+            }}>
+              {/* Sparkle */}
+              <div style={{ flexShrink: 0 }}>
+                <Sparkles size={16} color="var(--accent)" style={{ opacity: 0.6 }} />
+              </div>
+
+              <input
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()}
+                placeholder="Ask anything..."
+                style={{
+                  flex: 1,
+                  background: 'var(--bg-base)',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: 'var(--radius-pill)',
+                  padding: '10px 16px',
+                  fontSize: 14,
+                  color: 'var(--text-primary)',
+                  fontFamily: 'Inter, sans-serif',
+                  outline: 'none',
+                  transition: 'border-color 0.2s ease',
+                }}
+                onFocus={(e) => { e.target.style.borderColor = 'var(--accent)'; }}
+                onBlur={(e) => { e.target.style.borderColor = 'var(--border)'; }}
+              />
+
+              <button
+                onClick={() => sendMessage()}
+                disabled={isLoading || !input.trim()}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '50%',
+                  background: isLoading || !input.trim()
+                    ? 'var(--border)'
+                    : 'linear-gradient(135deg, var(--accent), #A855F7)',
+                  border: 'none',
+                  cursor: isLoading || !input.trim() ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  transition: 'all 0.2s ease',
+                  boxShadow: isLoading || !input.trim() ? 'none' : '0 4px 16px rgba(var(--accent-rgb), 0.4)',
+                }}
+              >
+                {isLoading
+                  ? <Loader2 size={18} color="var(--text-tertiary)" style={{ animation: 'spin 1s linear infinite' }} />
+                  : <Send size={18} color="white" />
+                }
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      <style>{`
+        @keyframes bounce-dot {
+          0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+          40% { transform: translateY(-6px); opacity: 1; }
+        }
+        @keyframes ping {
+          75%, 100% { transform: scale(2); opacity: 0; }
+        }
+      `}</style>
+    </>
+  );
+}

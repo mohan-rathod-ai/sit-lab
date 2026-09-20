@@ -107,43 +107,69 @@ export default function TasksPage() {
     setActiveTab(newCategory === 'practice' ? 'practice' : 'today');
   };
 
+  // Today progress
+  const todayDone = data.tasks.filter(t => t.status === 'completed' && t.completedAt && new Date(t.completedAt).toDateString() === new Date().toDateString()).length;
+  const todayTotal = tabCounts.today + todayDone;
+  const todayPct = todayTotal > 0 ? Math.round((todayDone / todayTotal) * 100) : 0;
+
   return (
     <div className="screen">
       {/* Header */}
-      <div className="animate-fade-up" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+      <div className="animate-fade-up" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div>
           <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Tasks</h1>
           <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-            {tabCounts.today} due today · {tabCounts.overdue} overdue
+            {tabCounts.today} due today · {tabCounts.overdue > 0 ? <span style={{ color: '#EF4444', fontWeight: 700 }}>{tabCounts.overdue} overdue</span> : '0 overdue'}
           </p>
         </div>
         <button
           id="add-task-btn"
           onClick={() => setShowAdd(!showAdd)}
           aria-label="Add new task"
-          style={{
-            width: 42, height: 42, borderRadius: '50%', background: 'var(--accent)', border: 'none',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(var(--accent-rgb),0.35)',
-          }}
+          className="fab"
+          style={{ position: 'relative', bottom: 'unset', right: 'unset', width: 42, height: 42 }}
         >
-          <Plus size={20} color="white" strokeWidth={2.5} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.2s' }} />
+          <Plus size={20} strokeWidth={2.5} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s cubic-bezier(0.34,1.56,0.64,1)' }} />
         </button>
       </div>
 
+      {/* Today progress bar */}
+      {todayTotal > 0 && (
+        <div className="animate-fade-up" style={{ marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)' }}>
+            <span>TODAY&apos;S PROGRESS</span>
+            <span style={{ color: todayPct === 100 ? '#10B981' : 'var(--text-secondary)' }}>{todayDone}/{todayTotal} done</span>
+          </div>
+          <div style={{ height: 6, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', borderRadius: 3,
+              width: `${todayPct}%`,
+              background: todayPct === 100
+                ? 'linear-gradient(90deg,#10B981,#34D399)'
+                : 'linear-gradient(90deg,var(--accent),#A855F7)',
+              transition: 'width 0.8s cubic-bezier(0.4,0,0.2,1)',
+            }} />
+          </div>
+        </div>
+      )}
+
       {/* Practice streak banner */}
       {practiceStats.maxStreak > 0 && (
-        <div className="animate-fade-up" style={{
-          display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', marginBottom: 16,
-          background: 'linear-gradient(135deg, #FEF3C7, #FFFBEB)',
-          border: '1px solid #FCD34D', borderRadius: 'var(--radius-md)',
+        <div className="animate-fade-up card-gradient press-scale" style={{
+          display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16,
         }}>
-          <span style={{ fontSize: 28 }}>🔥</span>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#92400E' }}>
+          <div style={{
+            width: 52, height: 52, borderRadius: 14,
+            background: 'linear-gradient(135deg,#F59E0B,#EF4444)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 24, flexShrink: 0,
+            boxShadow: '0 4px 12px rgba(239,68,68,0.3)',
+          }}>🔥</div>
+          <div style={{ flex: 1 }}>
+            <div className="gradient-text-warm" style={{ fontSize: 18, fontWeight: 800 }}>
               {practiceStats.maxStreak}-day streak!
             </div>
-            <div style={{ fontSize: 12, color: '#B45309' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 2 }}>
               {practiceStats.doneToday}/{practiceStats.doneToday + practiceStats.pendingCount} practice done today
             </div>
           </div>
@@ -235,27 +261,21 @@ export default function TasksPage() {
       )}
 
       {/* Tabs */}
-      <div className="animate-fade-up" style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div className="animate-fade-up" style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
         {TABS.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             id={`tab-${tab.id}`}
-            style={{
-              padding: '8px 14px', borderRadius: 'var(--radius-pill)', flexShrink: 0,
-              border: `1.5px solid ${activeTab === tab.id ? 'var(--accent)' : 'var(--border)'}`,
-              background: activeTab === tab.id ? 'var(--accent)' : 'var(--bg-surface)',
-              color: activeTab === tab.id ? 'white' : 'var(--text-secondary)',
-              fontSize: 12, fontWeight: 700, cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: 5, transition: 'all 0.15s ease',
-            }}
+            className={`chip ${activeTab === tab.id ? 'chip-active' : ''}`}
           >
             {tab.emoji} {tab.label}
             {(tabCounts[tab.id] ?? 0) > 0 && (
               <span style={{
-                padding: '1px 6px', borderRadius: 'var(--radius-pill)',
-                background: activeTab === tab.id ? 'rgba(255,255,255,0.25)' : 'var(--bg-base)',
-                fontSize: 10, fontWeight: 700,
+                padding: '1px 6px', borderRadius: 10,
+                background: activeTab === tab.id ? 'rgba(255,255,255,0.25)' : 'rgba(var(--accent-rgb),0.12)',
+                color: activeTab === tab.id ? '#fff' : 'var(--accent)',
+                fontSize: 10, fontWeight: 800,
               }}>
                 {tabCounts[tab.id]}
               </span>
@@ -266,15 +286,15 @@ export default function TasksPage() {
 
       {/* Task list */}
       {filteredTasks.length === 0 ? (
-        <div className="animate-fade-up" style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <div style={{ fontSize: 40 }}>
+        <div className="empty-state animate-fade-up">
+          <div className="empty-state-icon">
             {activeTab === 'overdue' ? '🎉' : activeTab === 'completed' ? '🏆' : activeTab === 'practice' ? '💪' : '✨'}
           </div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginTop: 12 }}>
+          <div className="empty-state-title">
             {activeTab === 'overdue' ? 'No overdue tasks!' : activeTab === 'completed' ? 'No completed tasks yet' : activeTab === 'practice' ? 'No practice tasks yet' : "You're all caught up!"}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
-            {activeTab === 'practice' ? 'Add daily practice habits to build your streak' : activeTab === 'today' ? 'Add a task to get started' : 'Nothing here.'}
+          <div className="empty-state-desc">
+            {activeTab === 'practice' ? 'Add daily practice habits to build your streak 🔥' : activeTab === 'today' ? 'Tap + to add your first task' : 'Nothing to show here.'}
           </div>
         </div>
       ) : (
@@ -289,87 +309,110 @@ export default function TasksPage() {
 }
 
 function TaskRow({ task, onComplete, onDelete, isCompleted }: { task: Task; onComplete: (id: string) => void; onDelete: (id: string) => void; isCompleted: boolean }) {
+  const [completing, setCompleting] = useState(false);
   const subject = task.subjectId ? SUBJECTS[task.subjectId] : null;
   const dueDate = task.dueDate ? new Date(task.dueDate + 'T00:00:00') : null;
   const days = dueDate ? getDaysUntil(dueDate) : null;
+  const isOverdue = days !== null && days < 0;
   const dueLabel = dueDate
     ? isToday(dueDate) ? (task.dueTime ?? 'Today')
     : isTomorrow(dueDate) ? 'Tomorrow'
-    : days !== null && days < 0 ? `${Math.abs(days)}d overdue`
+    : isOverdue ? `${Math.abs(days)}d overdue`
     : `${days}d`
     : '';
 
   const pc = PRIORITY_CONFIG[task.priority];
   const isPractice = task.category === 'practice';
 
-  return (
-    <div className="animate-fade-up" style={{
-      display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px',
-      background: 'var(--bg-surface)',
-      border: `1px solid ${isPractice && task.status === 'pending' ? 'var(--accent)25' : 'var(--border)'}`,
-      borderRadius: 'var(--radius-md)',
-      opacity: isCompleted ? 0.65 : 1,
-    }}>
-      <button
-        onClick={() => !isCompleted && onComplete(task.id)}
-        aria-label={isCompleted ? 'Completed' : `Complete: ${task.title}`}
-        style={{ background: 'none', border: 'none', cursor: isCompleted ? 'default' : 'pointer', color: isCompleted ? '#22C55E' : 'var(--text-tertiary)', padding: 2, marginTop: 1, flexShrink: 0 }}
-      >
-        {isCompleted ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-      </button>
+  const handleComplete = () => {
+    if (isCompleted || completing) return;
+    setCompleting(true);
+    setTimeout(() => { onComplete(task.id); setCompleting(false); }, 300);
+  };
 
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {task.isMorningTask && <span title="Morning alarm task" style={{ fontSize: 12 }}>⏰</span>}
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', textDecoration: isCompleted ? 'line-through' : 'none' }}>
-            {task.title}
+  return (
+    <div
+      className="animate-fade-up"
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 0,
+        background: 'var(--bg-surface)',
+        border: `1px solid ${isOverdue ? '#EF444330' : isPractice ? 'rgba(var(--accent-rgb),0.15)' : 'var(--border)'}`,
+        borderRadius: 'var(--radius-md)',
+        opacity: isCompleted ? 0.6 : completing ? 0.5 : 1,
+        transform: completing ? 'scale(0.97)' : 'none',
+        transition: 'all 0.3s cubic-bezier(0.34,1.56,0.64,1)',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Priority stripe */}
+      <div style={{ width: 4, alignSelf: 'stretch', background: pc.color, flexShrink: 0, opacity: isCompleted ? 0.4 : 0.8 }} />
+
+      <div style={{ display: 'flex', flex: 1, gap: 10, padding: '14px 12px', minWidth: 0 }}>
+        {/* Complete button */}
+        <button
+          onClick={handleComplete}
+          aria-label={isCompleted ? 'Completed' : `Complete: ${task.title}`}
+          style={{
+            background: 'none', border: 'none', padding: 2, marginTop: 1, flexShrink: 0,
+            cursor: isCompleted ? 'default' : 'pointer',
+            color: isCompleted || completing ? '#22C55E' : 'var(--text-tertiary)',
+            transition: 'color 0.2s, transform 0.2s',
+            transform: completing ? 'scale(1.3)' : 'none',
+          }}
+        >
+          {isCompleted || completing ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+        </button>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {task.isMorningTask && <span title="Morning alarm task" style={{ fontSize: 12 }}>⏰</span>}
+            <div style={{
+              fontSize: 14, fontWeight: 600, color: 'var(--text-primary)',
+              textDecoration: isCompleted ? 'line-through' : 'none',
+              opacity: isCompleted ? 0.7 : 1,
+            }}>
+              {task.title}
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 7, alignItems: 'center' }}>
+            {subject && (
+              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: subject.colorHex + '20', color: subject.colorHex }}>
+                {subject.shortName}
+              </span>
+            )}
+            {isPractice && (
+              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: 'rgba(var(--accent-rgb),0.12)', color: 'var(--accent)' }}>
+                💪 Practice
+              </span>
+            )}
+            {(task.streakCount ?? 0) > 0 && (
+              <span style={{ fontSize: 10, fontWeight: 800, color: '#D97706', display: 'flex', alignItems: 'center', gap: 3 }}>
+                <Flame size={10} /> {task.streakCount}d
+              </span>
+            )}
+            {task.recurring && (
+              <span style={{ fontSize: 10, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 3 }}>
+                <Repeat size={10} /> {task.recurring}
+              </span>
+            )}
+            {dueLabel && (
+              <span style={{ fontSize: 11, color: isOverdue ? '#EF4444' : 'var(--text-tertiary)', fontWeight: isOverdue ? 700 : 400, display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Clock size={10} /> {dueLabel}
+              </span>
+            )}
           </div>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6, alignItems: 'center' }}>
-          {subject && (
-            <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: subject.colorHex + '20', color: subject.colorHex }}>
-              {subject.shortName}
-            </span>
-          )}
-          {isPractice && (
-            <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: '#7C3AED15', color: '#7C3AED', display: 'flex', alignItems: 'center', gap: 3 }}>
-              💪 Practice
-            </span>
-          )}
-          <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: pc.color + '18', color: pc.color }}>
-            {pc.dot} {pc.label}
-          </span>
-          {task.recurring && (
-            <span style={{ fontSize: 10, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 3 }}>
-              <Repeat size={10} /> {task.recurring}
-            </span>
-          )}
-          {(task.streakCount ?? 0) > 0 && (
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#D97706', display: 'flex', alignItems: 'center', gap: 3 }}>
-              <Flame size={10} /> {task.streakCount}d
-            </span>
-          )}
-          {dueLabel && (
-            <span style={{ fontSize: 11, color: days !== null && days < 0 ? '#EF4444' : 'var(--text-tertiary)', fontWeight: days !== null && days < 0 ? 600 : 400 }}>
-              <Clock size={10} style={{ verticalAlign: 'middle', marginRight: 2 }} />
-              {dueLabel}
-            </span>
-          )}
-          {task.estimatedMinutes && (
-            <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>~{task.estimatedMinutes}min</span>
-          )}
-        </div>
-      </div>
 
-      <button
-        onClick={() => onDelete(task.id)}
-        aria-label={`Delete task: ${task.title}`}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4, flexShrink: 0 }}
-        onMouseEnter={e => (e.currentTarget.style.color = '#EF4444')}
-        onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-tertiary)')}
-      >
-        <Trash2 size={15} />
-      </button>
+        <button
+          onClick={() => onDelete(task.id)}
+          aria-label={`Delete task: ${task.title}`}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4, flexShrink: 0, transition: 'color 0.15s' }}
+          onMouseEnter={e => (e.currentTarget.style.color = '#EF4444')}
+          onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-tertiary)')}
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
     </div>
   );
 }

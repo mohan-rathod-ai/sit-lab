@@ -1,0 +1,1010 @@
+[
+  {
+    "id": "sit-cse-iii-a",
+    "name": "III SEMESTER ‘A’ Section",
+    "room": "CSL-001",
+    "subjects": [
+      {
+        "code": "P3MAT1",
+        "name": "Statistics and Probability 3 2",
+        "faculty": "Dr. P Usha",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "P3CS2",
+        "name": "Operating Systems 3 1",
+        "faculty": "Ms. Nidhi L G",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "P3CSI1",
+        "name": "Computer Organization and Architecture(I) 3 1+2",
+        "faculty": "Dr. Y S Nijagunarya Shakunthala Devi Laboratory",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "P3CS3",
+        "name": "Data Structures and Applications 3 1",
+        "faculty": "Dr. Sheela S E",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "P3CS1",
+        "name": "Object Oriented Programing with Java 3 1+2",
+        "faculty": "Ms. Shwetha A N RCC Laboratory",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "P3CSA1",
+        "name": "Unix System Programming 2 RCC Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "P3MATDIP",
+        "name": "Foundations of Engg. Mathematics -1(Dip MAT) 3",
+        "faculty": "Dr. Vanitha G P CSL",
+        "venue": "CSL-001"
+      },
+      {
+        "code": "SDCCS3",
+        "name": "Community Project 2",
+        "faculty": "Unknown",
+        "venue": "CSL-001"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY OS COA COA Lab (A1)/USP Lab (A2) Java SP (T) Dip MAT",
+      "TUESDAY COA Lab (A2)/USP Lab (A1) DS Java (SH) SP (T) OS (SH) Dip MAT",
+      "WEDNESDAY COA SP COA (SH) Java Lab (A1)/DS Lab (A2) Dip MAT",
+      "THURSDAY OS DS SP Java Java Lab (A2)/DS Lab (A1) DS (SH)",
+      "FRIDAY DS Java OS Community Project",
+      "SATURDAY C++ Lab (A1& A2) SP COA"
+    ]
+  },
+  {
+    "id": "sit-cse-iii-b",
+    "name": "III SEMESTER ‘B’ Section",
+    "room": "CSL-104",
+    "subjects": [
+      {
+        "code": "P3MAT1",
+        "name": "Statistics and Probability 3 2",
+        "faculty": "Dr. N G Siddagangamma",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "P3CS2",
+        "name": "Operating Systems 3 1",
+        "faculty": "Dr. R M Savithramma",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "P3CSI1",
+        "name": "Computer Organization and Architecture(I) 3 1+2",
+        "faculty": "Mr. S K Shashank Shakunthala Devi Laboratory",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "P3CS3",
+        "name": "Data Structures and Applications 3 1",
+        "faculty": "Unknown",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "P3CS1",
+        "name": "Object Oriented Programing with Java 3 1+2",
+        "faculty": "Mr. J Kumaraswamy RCC Laboratory",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "P3CSA1",
+        "name": "Unix System Programming 2 RCC Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "P3MATDIP",
+        "name": "Foundations of Engg. Mathematics -1(Dip MAT) 3",
+        "faculty": "Dr. Vanitha G P CSL",
+        "venue": "CSL-104"
+      },
+      {
+        "code": "SDCCS3",
+        "name": "Community Project 2",
+        "faculty": "Unknown",
+        "venue": "CSL-104"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY C++Lab (B1& B2) SP COA Lab (B2)/ USP Lab (B1) Dip MAT",
+      "TUESDAY Community Project COA Lab (B1)/ USP Lab (B2) DS Java (SH) Dip MAT",
+      "WEDNESDAY COA DS Java COA SP OS(SH) Dip MAT",
+      "THURSDAY Java DS OS COA SP (T)",
+      "FRIDAY DS Lab (B1)/Java Lab (B2) SP OS COA(SH) DS(SH) SP (T)",
+      "SATURDAY Java OS DS Lab (B2)/Java Lab (B1)"
+    ]
+  },
+  {
+    "id": "sit-cse-iii-c",
+    "name": "III SEMESTER ‘C’ Section",
+    "room": "CSL-003",
+    "subjects": [
+      {
+        "code": "P3MAT1",
+        "name": "Statistics and Probability 3 2",
+        "faculty": "Dr. Hemavathi P",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "P3CS2",
+        "name": "Operating Systems 3 1",
+        "faculty": "Dr. K N Shreenath",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "P3CSI1",
+        "name": "Computer Organization and Architecture(I) 3 1+2",
+        "faculty": "Mr. K G Manjunath Shakunthala Devi Laboratory",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "P3CS3",
+        "name": "Data Structures and Applications 3 1",
+        "faculty": "Mrs. Thejaswini D A E",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "P3CS1",
+        "name": "Object Oriented Programing with Java 3 1+2",
+        "faculty": "Dr. Sowmya M N RCC Laboratory",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "P3CSA1",
+        "name": "Unix System Programming 2",
+        "faculty": "Unknown",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "P3MATDIP",
+        "name": "Foundations of Engg. Mathematics -1(Dip MAT) 3",
+        "faculty": "Dr. Vanitha G P CSL",
+        "venue": "CSL-003"
+      },
+      {
+        "code": "SDCCS3",
+        "name": "Community Project 2",
+        "faculty": "Unknown",
+        "venue": "CSL-003"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY DS Java SP COA (SH OS (SH) Dip MAT",
+      "TUESDAY COA Java DS OS SP (T) COA Dip MAT",
+      "WEDNESDAY DS Lab (C1)/Java (C2) OS COA Community Project Dip MAT",
+      "THURSDAY C++ Lab (C1 & C2) DS Lab (C2) / Java (C1) OS SP (T) Java (SH)",
+      "FRIDAY DS SP COA Java COA Lab (C2)/ USP (C1)",
+      "SATURDAY DS SP COA Lab (C1)/USP Lab (C2)"
+    ]
+  },
+  {
+    "id": "sit-cse-iii-d",
+    "name": "III SEMESTER ‘D’ Section",
+    "room": "CSL-103",
+    "subjects": [
+      {
+        "code": "P3MAT1",
+        "name": "Statistics and Probability 3 2",
+        "faculty": "Dr. Vanitha G P",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "P3CS2",
+        "name": "Operating Systems 3 1",
+        "faculty": "Dr. Anupama T A",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "P3CSI1",
+        "name": "Computer Organization and Architecture(I) 3 1+2",
+        "faculty": "Dr. K R Prasanna Kumar Shakunthala Devi Laboratory",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "P3CS3",
+        "name": "Data Structures and Applications 3 1",
+        "faculty": "Unknown",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "P3CS1",
+        "name": "Object Oriented Programing with Java 3 1+2",
+        "faculty": "Ms. Rajeshwari K R RCC Laboratory",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "P3CSA1",
+        "name": "Unix System Programming 2 Project Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "P3MATDIP",
+        "name": "Foundations of Engg. Mathematics -1(Dip MAT) 3",
+        "faculty": "Dr. Vanitha G P CSL",
+        "venue": "CSL-103"
+      },
+      {
+        "code": "SDCCS3",
+        "name": "Community Project 2",
+        "faculty": "Unknown",
+        "venue": "CSL-103"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY SP (T) COA Java DS Community Project Dip MAT",
+      "TUESDAY COA (CSL 104) OS (CSL 104) C++ Lab (D1 & D2) DS Lab (D1)/Java Lab (D2) Dip MAT",
+      "WEDNESDAY SP DS DS Lab (D2)/Java Lab (D1) Java OS (SH) Dip MAT",
+      "THURSDAY COA Lab (D1)/USP Lab (D2) COA SP OS DS (SH) COA (SH)",
+      "FRIDAY DS COA Lab (D2) / USP lab (D1) SP (T) Java (ST)",
+      "SATURDAY SP Java OS"
+    ]
+  },
+  {
+    "id": "sit-cse-iii-m",
+    "name": "III SEMESTER ‘M’ Section",
+    "room": "CSL-002",
+    "subjects": [
+      {
+        "code": "P3MAT1",
+        "name": "Statistics and Probability 3 1",
+        "faculty": "Dr. S Suresh Kumar",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "P3CI3",
+        "name": "Operating Systems 3 1",
+        "faculty": "Dr. A S Poornima",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "P3CII1",
+        "name": "Computer Organization and Architecture(I) 3 1+2",
+        "faculty": "Dr. T C Pramodh Shakunthala Devi Laboratory",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "P3CI2",
+        "name": "Data Structures and Applications 3 1",
+        "faculty": "Ms. Rajeshwari K R E",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "P3CI1",
+        "name": "Object Oriented Programing with Java 3 1+2",
+        "faculty": "Mr. M S Suprith RCC Laboratory",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "P3CIA4",
+        "name": "Unix System Programming 2 Project Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "P3MATDIP",
+        "name": "Foundations of Engg. Mathematics -1(Dip MAT) 3",
+        "faculty": "Dr. Vanitha G P CSL",
+        "venue": "CSL-002"
+      },
+      {
+        "code": "SDCCS3",
+        "name": "Community Project 2",
+        "faculty": "Unknown",
+        "venue": "CSL-002"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY COA OS SP Java Community Project Dip MAT",
+      "TUESDAY DS SP OS (SH) DS (SH) COA (SH) SP (T) Dip MAT",
+      "WEDNESDAY OS Java COA COA Lab (M1) / USP Lab (M2) Dip MAT",
+      "THURSDAY SP OS COA Lab (M2) / USP Lab (M1) DS COA Java",
+      "FRIDAY DS DS Lab (M2) / Java (M1) SP (T) Java (SH)",
+      "SATURDAY DS Lab (M1) / Java Lab (M2) C++ Lab (M1 & M2)"
+    ]
+  },
+  {
+    "id": "sit-cse-v-a",
+    "name": "V SEMESTER ‘A’ Section",
+    "room": "CSL-101",
+    "subjects": [
+      {
+        "code": "S5CCS02",
+        "name": "Software Engineering and Project Management 3 1",
+        "faculty": "Ms. Yamuna H",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CCSI01",
+        "name": "Database Management System(I) 3 1+2",
+        "faculty": "Dr. K G Manjunatha Abdul Kalam Laboratory",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CSI01",
+        "name": "Artificial Intelligence and Machine Learning(I) 3 1+2",
+        "faculty": "Dr. M B Nirmala Linux Laboratory",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CSL01",
+        "name": "Data Science with Python Lab 2 Project Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CSPE01",
+        "name": "PE-Compiler Design 3 0",
+        "faculty": "Mr. A V Krishna Mohan Nano",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CSPE02",
+        "name": "PE-Software Testing 3 0",
+        "faculty": "Dr. T M Kirankumar CSL",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CSPE03",
+        "name": "PE-Computer Graphics & Image Processing 3 0",
+        "faculty": "Ms. Shwetha A N Nano",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "S5CSPE04",
+        "name": "PE-Advanced Computer Architecture & Parallel",
+        "faculty": "Unknown",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "SHS04",
+        "name": "Research Methodology and IPR 3 1",
+        "faculty": "Dr. M G Gautham",
+        "venue": "CSL-101"
+      },
+      {
+        "code": "SHS05",
+        "name": "Environmental Studies 2 0",
+        "faculty": "Dr. Anupama C",
+        "venue": "CSL-101"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY AI&ML DSP Lab (A2)/DBMS Lab (A1) RM&IPR(SH) EV DBMS(SH)",
+      "TUESDAY SQL Lab (A1&A2) RM&IPR PE SPM",
+      "WEDNESDAY DBMS SPM AI&ML EV DBMS Lab (A2)/AI&ML Lab (A1)",
+      "THURSDAY RM&IPR PE DBMS",
+      "FRIDAY DSP Lab (A1)/AI&ML Lab (A2) RM&IPR SPM PE AI&ML(SH)",
+      "SATURDAY DBMS AI&ML SPM(SH)"
+    ]
+  },
+  {
+    "id": "sit-cse-v-b",
+    "name": "V SEMESTER ‘B’ Section",
+    "room": "Nano-02",
+    "subjects": [
+      {
+        "code": "S5CCS02",
+        "name": "Software Engineering and Project Management 3 1",
+        "faculty": "Ms. Tejaswini D A",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CCSI01",
+        "name": "Database Management System(I) 3 1+2",
+        "faculty": "Dr. Shruthi K Abdul kalam Laboratory",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CSI01",
+        "name": "Artificial Intelligence and Machine Learning(I) 3 1+2",
+        "faculty": "Dr. Bhargavi K Linux Laboratory",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CSL01",
+        "name": "Data Science with Python Lab 2 Project Laboratory",
+        "faculty": "Unknown",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CSPE01",
+        "name": "Compiler Design 3 0",
+        "faculty": "Mr. A V Krishna Mohan Nano",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CSPE02",
+        "name": "Software Testing 3 0",
+        "faculty": "Dr. T M Kirankumar CSL",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CSPE03",
+        "name": "Computer Graphics & Image Processing 3 0",
+        "faculty": "Ms. Shwetha A N Nano",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "S5CSPE04",
+        "name": "Advanced Computer Architecture & Parallel",
+        "faculty": "Unknown",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "SHS04",
+        "name": "Research Methodology and IPR 3 1",
+        "faculty": "Dr. Nitish",
+        "venue": "Nano-02"
+      },
+      {
+        "code": "SHS05",
+        "name": "Environmental Studies 2 0",
+        "faculty": "Dr. Vishal R",
+        "venue": "Nano-02"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY DSP Lab (B2)/ AI&ML Lab (B1) AI&ML RM&IPR",
+      "TUESDAY DBMS Lab (B1)/AI&ML Lab (B2) DBMS AI&ML PE SPM",
+      "WEDNESDAY SQL Lab (B1&B2) SPM RM&IPR SPM (SH) DBMS(SH)",
+      "THURSDAY DBMS RM&IPR PE EV",
+      "FRIDAY EV RM&IPR SPM DBMS PE AI&ML",
+      "SATURDAY AI&ML (CSL 002) DSP Lab (B1)/DBMS Lab (B2)"
+    ]
+  },
+  {
+    "id": "sit-cse-v-c",
+    "name": "V SEMESTER ‘C’ Section",
+    "room": "Nano-03",
+    "subjects": [
+      {
+        "code": "S5CCS02",
+        "name": "Software Engineering and Project Management 3 1",
+        "faculty": "Dr. Sumalatha Ardahya",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CCSI01",
+        "name": "Database Management System(I) 3 1+2",
+        "faculty": "Mr. A V Krishna Mohan Abdul kalam Laboratory",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CSI01",
+        "name": "Artificial Intelligence and Machine Learning(I) 3 1+2",
+        "faculty": "Ms. Swathi P Linux Laboratory",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CSL01",
+        "name": "Data Science with Python Lab 2 Project Laboratory",
+        "faculty": "Unknown",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CSPE01",
+        "name": "Compiler Design 3 0",
+        "faculty": "Mr. A V Krishna Mohan Nano",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CSPE02",
+        "name": "Software Testing 3 0",
+        "faculty": "Dr. T M Kirankumar CSL",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CSPE03",
+        "name": "Computer Graphics & Image Processing 3 0",
+        "faculty": "Ms. Shwetha A N Nano",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "S5CSPE04",
+        "name": "Advanced Computer Architecture & Parallel",
+        "faculty": "Unknown",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "SHS04",
+        "name": "Research Methodology and IPR 3 1",
+        "faculty": "Dr. S H Adarsh",
+        "venue": "Nano-03"
+      },
+      {
+        "code": "SHS05",
+        "name": "Environmental Studies 2 0",
+        "faculty": "Dr. Vishal R",
+        "venue": "Nano-03"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY AI&ML DBMS DSP Lab (C2)/ AI&ML Lab (C1)",
+      "TUESDAY RM&IPR DBMS DSP Lab (C1)/ DBMS Lab (C2) PE SPM (SH)",
+      "WEDNESDAY EV SPM SQL Lab (C1&C2) RM&IPR(SH) DBMS(SH) AI&ML(SH)",
+      "THURSDAY DBMS Lab (C1)/ AI&ML Lab (C2) PE SPM",
+      "FRIDAY RM&IPR EV SPM PE AI&ML",
+      "SATURDAY AIML DBMS RM&IPR"
+    ]
+  },
+  {
+    "id": "sit-cse-v-aids",
+    "name": "V SEMESTER ‘AI & DS’",
+    "room": "CSL-102",
+    "subjects": [
+      {
+        "code": "S5CCS02",
+        "name": "Software Engineering and Project Management 3 1",
+        "faculty": "Dr. Santhosh",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "S5CCSI01",
+        "name": "Database Management System (I) 3 1+2",
+        "faculty": "Dr. Bharathi P T Abdul Kalam Laboratory",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "S5CCSI02",
+        "name": "Machine Learning Techniques (I) 3 1+2",
+        "faculty": "Dr. R M Savithramma Linux Laboratory",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "S5CCSL02",
+        "name": "Data Mining and Visualization Lab 2 Param Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "S5CCSPE01",
+        "name": "Information retrieval 3 0",
+        "faculty": "Dr. N R Sunitha CSL",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "S5CCSPE06",
+        "name": "Business Intelligence and Analytics 3 0",
+        "faculty": "Dr. Sumalatha Aradhya CSL",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "SHS04",
+        "name": "Research Methodology and IPR 3 0",
+        "faculty": "Dr. Nirankarnath Mishra",
+        "venue": "CSL-102"
+      },
+      {
+        "code": "SHS05",
+        "name": "Environmental Studies 2 0",
+        "faculty": "Dr. Akhela U",
+        "venue": "CSL-102"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY RM&IPR PE MLT Lab (D1)/ DMV Lab (D2) SPM",
+      "TUESDAY",
+      "WEDNESDAY",
+      "THURSDAY PE SQL Lab (D1 & D2)",
+      "FRIDAY EV MLT DBMS DBMS Lab (D2)/ DMV Lab (D1)",
+      "SATURDAY SPM SPM DBMS MLT(SH)"
+    ]
+  },
+  {
+    "id": "sit-cse-v-aiml",
+    "name": "V SEMESTER ‘AI & ML’",
+    "room": "CSL-105",
+    "subjects": [
+      {
+        "code": "S5CCS02",
+        "name": "Software Engineering and Project Management 3 1",
+        "faculty": "Dr. T M Kiran Kumar",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "S5CCSI01",
+        "name": "Database Management System (I) 3 1+2",
+        "faculty": "Dr. K R Prasnnakumara Abdul Kalam Laboratory",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "S5CCSI02",
+        "name": "Machine Learning Techniques (I) 3 1+2",
+        "faculty": "Dr. Ashwini B P Linux Laboratory",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "S5CCSL02",
+        "name": "Data Mining and Visualization Lab 2 Param Laboratory",
+        "faculty": "Unknown",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "S5CCSPE01",
+        "name": "Information retrieval 3 0",
+        "faculty": "Dr. N R Sunitha CSL",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "S5CCSPE06",
+        "name": "Business Intelligence and Analytics 3 0",
+        "faculty": "Dr. Sumalatha Aradhya CSL",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "SHS04",
+        "name": "Research Methodology and IPR 3 0",
+        "faculty": "Dr. Latha Shankar",
+        "venue": "CSL-105"
+      },
+      {
+        "code": "SHS05",
+        "name": "Environmental Studies 2 0",
+        "faculty": "Dr. Anupama C",
+        "venue": "CSL-105"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY PE SPM RM&IPR DBMS Lab (M2)/ DMV Lab (M1) DBMS (SH)",
+      "TUESDAY SPM MLT RM&IPR",
+      "WEDNESDAY DBMS DBMS Lab (M1)/MLT Lab (M2) PE MLT(SH) RM&IPR (SH)",
+      "THURSDAY PE EV MLT MLT Lab (M1)/ DMV Lab (M2) SPM (SH)",
+      "FRIDAY RM&IPR DBMS SQL Lab (M1&M2)",
+      "SATURDAY MLT SPM EV DBMS"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-a",
+    "name": "VII Semester CSE -A (NI)",
+    "room": "AI-301",
+    "subjects": [
+      {
+        "code": "S7CSI03",
+        "name": "Cyber Security(I) 3 2",
+        "faculty": "Mr. Gururaj S P ACC",
+        "venue": "AI-301"
+      },
+      {
+        "code": "S7CCSI03",
+        "name": "Natural Language Processing(I) 3 2",
+        "faculty": "Dr. Srinivas K ACC",
+        "venue": "AI-301"
+      },
+      {
+        "code": "S7CS01",
+        "name": "Real Time Big Data Analytics 3 2",
+        "faculty": "Dr. N R Sunitha Kalpana Chawla Lab",
+        "venue": "AI-301"
+      },
+      {
+        "code": "S7CSPE02",
+        "name": "Generative AI and Prompt Engineering 3 0",
+        "faculty": "Dr. Praveen Kumar AI",
+        "venue": "AI-301"
+      },
+      {
+        "code": "S7CSPE06",
+        "name": "Quantum Computing 3 0",
+        "faculty": "Dr. H D Kallinatha AI",
+        "venue": "AI-301"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY OE AAI/QC RTBDA Lab (A2)/NLP Lab (A1) CS NLP GEN-AI",
+      "TUESDAY CS Lab (A1)/NLP Lab (A2) NLP RTBDA",
+      "WEDNESDAY OE AAI/QC RTBDA CS RTBDA Lab (A1)/CS Lab (A2)",
+      "THURSDAY NLP CS",
+      "FRIDAY OE RTBDA QC",
+      "SATURDAY GEN-AI AAI/ GEN-AI"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-b",
+    "name": "VII Semester CSE -B (NI)",
+    "room": "AI-302",
+    "subjects": [
+      {
+        "code": "S7CSI03",
+        "name": "Cyber Security(I) 3 2",
+        "faculty": "Dr. Pramod T C ACC",
+        "venue": "AI-302"
+      },
+      {
+        "code": "S7CCSI03",
+        "name": "Natural Language Processing(I) 3 2",
+        "faculty": "Dr. Bharathi P T ACC",
+        "venue": "AI-302"
+      },
+      {
+        "code": "S7CS01",
+        "name": "Real Time Big Data Analytics 3 2",
+        "faculty": "Dr. A H Shantha kumar Kalpana Chawla Lab",
+        "venue": "AI-302"
+      },
+      {
+        "code": "S7CSPE02",
+        "name": "Generative AI and Prompt Engineering 3 0",
+        "faculty": "Dr. Praveen Kumar AI",
+        "venue": "AI-302"
+      },
+      {
+        "code": "S7CSPE06",
+        "name": "Quantum Computing 3 0",
+        "faculty": "Dr. H D Kallinatha AI",
+        "venue": "AI-302"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY OE AAI/QC NLP CS Gen AI",
+      "TUESDAY CS NLP Lab (B1)/CS Lab (B2)",
+      "WEDNESDAY OE AAI/QC RTBDA NLP",
+      "THURSDAY RTBDA Lab (B1)/NLP Lab (B2) RTBDA NLP",
+      "FRIDAY OE CS QC RTBDA RTBDA Lab (B2)/CS Lab (B1)",
+      "SATURDAY GEN-AI AAI/ GEN-AI"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-c",
+    "name": "VII Semester CSE -C (NI)",
+    "room": "AI-303",
+    "subjects": [
+      {
+        "code": "S7CSI03",
+        "name": "Cyber Security(I) 3 2",
+        "faculty": "Mr. Ravi V ACC",
+        "venue": "AI-303"
+      },
+      {
+        "code": "S7CCSI03",
+        "name": "Natural Language Processing(I) 3 2",
+        "faculty": "Dr. Bhargavi K ACC",
+        "venue": "AI-303"
+      },
+      {
+        "code": "S7CS01",
+        "name": "Real Time Big Data Analytics 3 2",
+        "faculty": "Dr. A H Shantha Kumara Kalpana Chawla Lab",
+        "venue": "AI-303"
+      },
+      {
+        "code": "S7CSPE02",
+        "name": "Generative AI and Prompt Engineering 3 0",
+        "faculty": "Dr. Praveen Kumar AI",
+        "venue": "AI-303"
+      },
+      {
+        "code": "S7CSPE06",
+        "name": "Quantum Computing 3 0",
+        "faculty": "Dr. H D Kallinatha AI",
+        "venue": "AI-303"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY OE AAI/QC RTBDA CS Gen AI",
+      "TUESDAY RTBDA Lab (C1)/NLP Lab (C2)",
+      "WEDNESDAY OE AAI/QC NLP Lab (C1)/CS Lab (C2) NLP CS RTBDA",
+      "THURSDAY NLP CS RTBDA Lab (C2)/CS Lab (C1)",
+      "FRIDAY OE RTBDA QC NLP",
+      "SATURDAY GEN-AI AAI/ GEN-AI"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-i",
+    "name": "VII Semester CSE (I)",
+    "room": "O n l i n e",
+    "subjects": [
+      {
+        "code": "S7CSI03",
+        "name": "Cyber Security(I) 3 2",
+        "faculty": "Mr. Gururaj S P ACC",
+        "venue": "O n l i n e"
+      },
+      {
+        "code": "S7CCSI03",
+        "name": "Natural Language Processing(I) 3 2",
+        "faculty": "Dr. Sheela S ACC",
+        "venue": "O n l i n e"
+      },
+      {
+        "code": "S7CS01",
+        "name": "Real Time Big Data Analytics 3 2",
+        "faculty": "Dr. Shruthi K Kalpana Chawla Lab",
+        "venue": "O n l i n e"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY NLP RTBDA",
+      "TUESDAY CS NLP",
+      "WEDNESDAY CS NLP",
+      "THURSDAY RTBDA CS",
+      "FRIDAY RTBDA",
+      "SATURDAY CS Lab (I) NLP Lab (I) RTBDA Lab (I)"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-aids",
+    "name": "VII Semester AI&DS (NI)",
+    "room": "Nano-01",
+    "subjects": [
+      {
+        "code": "S7CCSI02",
+        "name": "Deep Learning (I) 3 2",
+        "faculty": "Dr. Anupama T A ACC",
+        "venue": "Nano-01"
+      },
+      {
+        "code": "S7CCSI03",
+        "name": "Natural Language processing (I) 3 2",
+        "faculty": "Dr. Sheela S ACC",
+        "venue": "Nano-01"
+      },
+      {
+        "code": "S7AD01",
+        "name": "Generative AI & Prompt Engineering 3 2",
+        "faculty": "Dr. Ashwini B P Airavata Lab",
+        "venue": "Nano-01"
+      },
+      {
+        "code": "S7CCSPE01",
+        "name": "Explainable and Responsible AI 3 0",
+        "faculty": "Dr. Hanumanthraju NANO",
+        "venue": "Nano-01"
+      },
+      {
+        "code": "S7CCSPE05",
+        "name": "Blockchain Traced AI 3 0",
+        "faculty": "Dr. Mahesh Kumar NANO",
+        "venue": "Nano-01"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY OE NLP DL Lab (D2)/Gen-AI Lab (D1)",
+      "TUESDAY DL NLP GEN-AI XAI",
+      "WEDNESDAY OE GEN-AI NLP DL",
+      "THURSDAY GEN-AI DL Lab (D1)/ NLP Lab (D2)",
+      "FRIDAY OE DL NLP Lab(D1)/Gen-AI Lab(D2)",
+      "SATURDAY BC-AI/XAI BC-AI/XAI"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-aiml",
+    "name": "VII Semester AI&ML (NI)",
+    "room": "AI-304",
+    "subjects": [
+      {
+        "code": "S7CCSI02",
+        "name": "Deep Learning (I) 3 2",
+        "faculty": "Dr. Ravi V BRAHMAGUPTHA Lab",
+        "venue": "AI-304"
+      },
+      {
+        "code": "S7CI02",
+        "name": "Federated Learning 3 2",
+        "faculty": "Dr. Akshatha Y ACC",
+        "venue": "AI-304"
+      },
+      {
+        "code": "S7CII01",
+        "name": "Generative AI and Prompt Engineering(I) 3 2",
+        "faculty": "Dr. Sowmya M N Airavata Lab",
+        "venue": "AI-304"
+      },
+      {
+        "code": "S7CCSPE01",
+        "name": "Explainable and Responsible AI 3 0",
+        "faculty": "Dr. Hanumanthraju NANO",
+        "venue": "AI-304"
+      },
+      {
+        "code": "S7CCSPE05",
+        "name": "Blockchain traced AI 3 0",
+        "faculty": "Dr. Mahesh Kumar M NANO",
+        "venue": "AI-304"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY OE DL FL DL Lab (M2)/FL Lab (M1) BC-AI",
+      "TUESDAY FL DL GEN-AI XAI",
+      "WEDNESDAY OE DL GEN-AI FL",
+      "THURSDAY DL Lab (M1)/Gen-AI Lab (M2)",
+      "FRIDAY OE GEN-AI GEN-AI Lab (M1)/FL Lab (M2)",
+      "SATURDAY BC-AI/XAI BC-AI/XAI"
+    ]
+  },
+  {
+    "id": "sit-cse-vii-aids-aiml-i",
+    "name": "VII Semester AI&DS + AI&ML (I)",
+    "room": "Online",
+    "subjects": [
+      {
+        "code": "S7CCSI02",
+        "name": "Deep Learning (I) 3 2",
+        "faculty": "Mr. Ravi V ACC",
+        "venue": "Online"
+      },
+      {
+        "code": "S7CI02",
+        "name": "Federated Learning 3 2",
+        "faculty": "Dr. Bhargavi K ACC",
+        "venue": "Online"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY NLP/FL DL",
+      "TUESDAY GEN-AI NLP/FL",
+      "WEDNESDAY GEN-AI NLP/FL",
+      "THURSDAY GEN-AI DL",
+      "FRIDAY DL",
+      "SATURDAY"
+    ]
+  },
+  {
+    "id": "sit-cse-mtech-cse-i",
+    "name": "M.Tech CSE I SEMESTER",
+    "room": "PG-CSE",
+    "subjects": [
+      {
+        "code": "S1SCS04",
+        "name": "Advanced Mathematics in Computer Science 3 0",
+        "faculty": "Mr. A V Krishnamohan",
+        "venue": "PG-CSE"
+      },
+      {
+        "code": "S1SCS01",
+        "name": "Algorithms Complexity and Optimization 3 2",
+        "faculty": "Dr. M B Nirmala",
+        "venue": "PG-CSE"
+      },
+      {
+        "code": "S1SCS02",
+        "name": "Analytical Approach to Computer Networks 2 2",
+        "faculty": "Dr. K G Manjunatha",
+        "venue": "PG-CSE"
+      },
+      {
+        "code": "S1SCS03",
+        "name": "Distributed Operating System Algorithms 2 2",
+        "faculty": "Dr. K N Shreenath",
+        "venue": "PG-CSE"
+      },
+      {
+        "code": "S1SCSE13",
+        "name": "Principles of Data science 2 2",
+        "faculty": "Dr. Ashwini B P",
+        "venue": "PG-CSE"
+      },
+      {
+        "code": "S1SCSE21",
+        "name": "Advanced Computing Technologies 3 0",
+        "faculty": "Dr. R Sumathi",
+        "venue": "PG-CSE"
+      },
+      {
+        "code": "S1PGRM",
+        "name": "Research Methodology and IPR 3 0",
+        "faculty": "Unknown",
+        "venue": "PG-CSE"
+      }
+    ],
+    "rawGrid": [
+      "MONDAY AACN Lab DOSA AMCS ACO RM PoDS",
+      "TUESDAY PoDS SARP ACO ACT DOSA Lab AMCS",
+      "WEDNESDAY AACN RM",
+      "THURSDAY RM DOSA ACO ACT ACO Lab",
+      "FRIDAY AACN AMCS ACT",
+      "SATURDAY SARP Lab PoDS Lab"
+    ]
+  }
+]

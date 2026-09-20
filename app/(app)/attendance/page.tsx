@@ -47,16 +47,47 @@ function calcAllowedLeaves(total: number, target: number): number {
 
 export default function AttendancePage() {
   const { data } = useApp();
-  const [manualData, setManualData] = useState<Record<string, { total: number; present: number }>>({
-    'COA': { total: 28, present: 24 },
-    'OS':  { total: 26, present: 22 },
-    'Java':{ total: 24, present: 20 },
-    'DS':  { total: 22, present: 19 },
-    'SP':  { total: 20, present: 17 },
-  });
+  const [manualData, setManualData] = useState<Record<string, { total: number; present: number }>>(
+    {
+      'COA': { total: 28, present: 24 },
+      'OS':  { total: 26, present: 22 },
+      'Java':{ total: 24, present: 20 },
+      'DS':  { total: 22, present: 19 },
+      'SP':  { total: 20, present: 17 },
+    }
+  );
   const [aiInsight, setAiInsight] = useState<string | null>(null);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
   const [showBest, setShowBest] = useState(true);
+  const [editingSubject, setEditingSubject] = useState<string | null>(null);
+
+  // ─── Circular Progress Ring ───────────────────────────────────────────────────
+  function CircularRing({ percent, color, size = 72 }: { percent: number; color: string; size?: number }) {
+    const r = (size - 8) / 2;
+    const circ = 2 * Math.PI * r;
+    const offset = circ - (percent / 100) * circ;
+    return (
+      <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+        <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+          <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth="6" />
+          <circle
+            cx={size/2} cy={size/2} r={r} fill="none"
+            stroke={color} strokeWidth="6"
+            strokeDasharray={circ} strokeDashoffset={offset}
+            strokeLinecap="round"
+            style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1)' }}
+          />
+        </svg>
+        <div style={{
+          position: 'absolute', inset: 0,
+          display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+        }}>
+          <span style={{ fontSize: size > 60 ? 14 : 11, fontWeight: 800, color, lineHeight: 1 }}>{percent}%</span>
+        </div>
+      </div>
+    );
+  }
 
   const target = data.settings.targetAttendance ?? 75;
 
@@ -203,65 +234,67 @@ Keep it concise, practical, and friendly.`;
         </div>
       )}
 
-      {/* Subject breakdown */}
+      {/* Subject breakdown — ring grid */}
       <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-tertiary)', marginBottom: 14 }}>
-          📊 Subject Breakdown
+        <div className="section-header" style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ width: 3, height: 16, borderRadius: 2, background: 'linear-gradient(180deg,var(--accent),#A855F7)' }} />
+            <span className="section-title">Subject Breakdown</span>
+          </div>
+          <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>tap to edit</span>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           {subjectStats.map(s => {
             const leaveLeft = Math.max(0, calcAllowedLeaves(s.total, target) - (s.total - s.present));
+            const isEditing = editingSubject === s.subjectId;
             return (
-              <div key={s.subjectId} style={{
-                background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '16px',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{s.subjectName}</div>
-                    <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center' }}>
-                      <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{s.present}/{s.total} classes</span>
-                      <span style={{
-                        padding: '1px 8px', borderRadius: 'var(--radius-pill)',
-                        background: leaveLeft > 3 ? '#D1FAE5' : leaveLeft > 0 ? '#FEF3C7' : '#FEE2E2',
-                        color: leaveLeft > 3 ? '#065F46' : leaveLeft > 0 ? '#92400E' : '#991B1B',
-                        fontSize: 10, fontWeight: 700,
-                      }}>
-                        {leaveLeft > 0 ? `${leaveLeft} leaves left` : '⚠️ No leaves!'}
-                      </span>
-                    </div>
+              <div
+                key={s.subjectId}
+                className="press-scale"
+                onClick={() => setEditingSubject(isEditing ? null : s.subjectId)}
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: `1px solid ${s.percentage < target ? '#EF444330' : 'var(--border)'}`,
+                  borderRadius: 'var(--radius-md)',
+                  padding: '16px 14px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <CircularRing percent={s.percentage} color={s.color} size={64} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>{s.subjectName}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 6 }}>{s.present}/{s.total} classes</div>
+                    <span style={{
+                      display: 'inline-block',
+                      padding: '2px 8px', borderRadius: 12,
+                      background: leaveLeft > 3 ? '#D1FAE520' : leaveLeft > 0 ? '#FEF3C720' : '#FEE2E220',
+                      color: leaveLeft > 3 ? '#059669' : leaveLeft > 0 ? '#D97706' : '#EF4444',
+                      fontSize: 10, fontWeight: 700,
+                    }}>
+                      {leaveLeft > 0 ? `${leaveLeft} leaves left` : '⚠️ No leaves!'}
+                    </span>
                   </div>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: s.color, minWidth: 50, textAlign: 'right' }}>
-                    {s.percentage}%
+                </div>
+                {isEditing && (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }} onClick={e => e.stopPropagation()}>
+                    <input
+                      type="number"
+                      value={manualData[s.subjectId]?.present || 0}
+                      onChange={e => setManualData(prev => ({ ...prev, [s.subjectId]: { ...prev[s.subjectId], present: parseInt(e.target.value) || 0 } }))}
+                      style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center', outline: 'none' }}
+                      min={0} max={manualData[s.subjectId]?.total || 100}
+                      placeholder="Present"
+                    />
+                    <span style={{ display: 'flex', alignItems: 'center', color: 'var(--text-tertiary)', fontSize: 14, fontWeight: 700 }}>/</span>
+                    <input
+                      type="number"
+                      value={manualData[s.subjectId]?.total || 0}
+                      onChange={e => setManualData(prev => ({ ...prev, [s.subjectId]: { ...prev[s.subjectId], total: parseInt(e.target.value) || 0 } }))}
+                      style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center', outline: 'none' }}
+                      min={0} placeholder="Total"
+                    />
                   </div>
-                </div>
-                {/* Progress bar */}
-                <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, overflow: 'hidden' }}>
-                  <div style={{
-                    height: '100%', width: `${s.percentage}%`,
-                    background: s.color, borderRadius: 4,
-                    transition: 'width 0.8s cubic-bezier(0.4,0,0.2,1)',
-                  }} />
-                </div>
-                {/* Manual edit */}
-                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                  <input
-                    type="number"
-                    value={manualData[s.subjectId]?.present || 0}
-                    onChange={e => setManualData(prev => ({ ...prev, [s.subjectId]: { ...prev[s.subjectId], present: parseInt(e.target.value) || 0 } }))}
-                    style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center' }}
-                    min={0} max={manualData[s.subjectId]?.total || 100}
-                    placeholder="Present"
-                  />
-                  <span style={{ display: 'flex', alignItems: 'center', color: 'var(--text-tertiary)', fontSize: 14, fontWeight: 700 }}>/</span>
-                  <input
-                    type="number"
-                    value={manualData[s.subjectId]?.total || 0}
-                    onChange={e => setManualData(prev => ({ ...prev, [s.subjectId]: { ...prev[s.subjectId], total: parseInt(e.target.value) || 0 } }))}
-                    style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center' }}
-                    min={0}
-                    placeholder="Total"
-                  />
-                </div>
+                )}
               </div>
             );
           })}

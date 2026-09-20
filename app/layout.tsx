@@ -3,6 +3,8 @@ import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { AppProvider } from '@/lib/app-context';
 import { APKInstallBanner } from '@/components/layout/APKInstallBanner';
+import ServiceWorkerRegister from '@/components/layout/ServiceWorkerRegister';
+import OfflineStatusBar from '@/components/layout/OfflineStatusBar';
 
 export const metadata: Metadata = {
   title: 'ClassFlow AI — Your Student OS',
@@ -33,8 +35,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         <AppProvider>
           <ThemeProvider>
+            <OfflineStatusBar />
             {children}
             <APKInstallBanner />
+            <ServiceWorkerRegister />
           </ThemeProvider>
         </AppProvider>
       </body>

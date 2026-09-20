@@ -75,6 +75,12 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+export interface SubjectOverride {
+  shortName?: string;
+  faculty?: string;
+  room?: string;
+}
+
 export interface SoundSettings {
   alarmSoundBase64?: string;   // base64 encoded audio
   alarmSoundName?: string;
@@ -129,6 +135,17 @@ export interface UserSettings {
 
   // Supabase
   supabaseEnabled: boolean;
+
+  // Collaborative Timetable — shared section identity
+  sectionId: string;           // e.g. 'sit-cse-iii-m' (matches sections.id in Supabase)
+  timetableRole: string;       // UserRole: 'STUDENT' | 'CLASS_REP' | 'FACULTY' | 'DEPT_ADMIN' | 'SUPER_ADMIN'
+
+  // Local subject overrides (per-device, does NOT affect shared timetable)
+  subjectOverrides: Record<string, SubjectOverride>;
+
+  // Notifications
+  notificationsPermission: 'default' | 'granted' | 'denied' | 'dismissed';
+  classReminderMinutes: number;  // minutes before class to send reminder
 }
 
 export interface AppData {
@@ -174,6 +191,11 @@ const DEFAULT_SETTINGS: UserSettings = {
   onboardingCompleted: false,
   targetAttendance: 75,
   supabaseEnabled: false,
+  sectionId: 'sit-cse-iii-m',
+  timetableRole: 'STUDENT',
+  subjectOverrides: {},
+  notificationsPermission: 'default',
+  classReminderMinutes: 15,
 };
 
 const DEFAULT_DATA: AppData = {

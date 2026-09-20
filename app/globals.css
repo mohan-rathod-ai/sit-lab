@@ -232,6 +232,8 @@ body {
   max-width: 480px;
   margin: 0 auto;
   width: 100%;
+  /* Offset for offline status bar when visible */
+  transition: padding-top 0.3s ease;
 }
 
 /* Desktop sidebar layout */
@@ -313,9 +315,8 @@ body {
 
 /* ── AI Boat Float Animation ── */
 @keyframes float {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  25%       { transform: translateY(-6px) rotate(-2deg); }
-  75%       { transform: translateY(3px) rotate(2deg); }
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
 }
 
 @keyframes float-gentle {
@@ -393,6 +394,17 @@ body {
   0%   { transform: scale(0.5); opacity: 0; }
   60%  { transform: scale(1.15); }
   100% { transform: scale(1); opacity: 1; }
+}
+
+/* ── Offline status bar slide-in ── */
+@keyframes slideDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
 }
 
 /* ── Notification badge ping ── */
@@ -557,4 +569,396 @@ body {
 /* Select */
 select.input {
   cursor: pointer;
+}
+
+/* ============================================================
+   Premium Card Variants
+   ============================================================ */
+
+/* Gradient accent card */
+.card-gradient {
+  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-3);
+  position: relative;
+  overflow: hidden;
+}
+
+.card-gradient::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), #A855F7, #EC4899);
+  opacity: 0.8;
+}
+
+/* Glass premium card */
+.card-glass-premium {
+  background: rgba(var(--accent-rgb), 0.05);
+  border: 1px solid rgba(var(--accent-rgb), 0.15);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding: var(--space-3);
+  box-shadow: 0 4px 24px rgba(var(--accent-rgb), 0.08);
+}
+
+/* Stat card */
+.stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.stat-card-value {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.stat-card-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+/* ============================================================
+   Micro-interactions
+   ============================================================ */
+
+/* Tap/press scale — feels like native */
+.press-scale {
+  transition: transform 0.15s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.15s ease;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.press-scale:active {
+  transform: scale(0.96);
+}
+
+/* Hover lift */
+.hover-lift {
+  transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.hover-lift:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* ============================================================
+   Gradient Text
+   ============================================================ */
+
+.gradient-text {
+  background: linear-gradient(135deg, var(--accent) 0%, #A855F7 50%, #EC4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-text-warm {
+  background: linear-gradient(135deg, #F59E0B 0%, #EF4444 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ============================================================
+   Shimmer enhancement (premium loading)
+   ============================================================ */
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-elevated) 0%,
+    rgba(var(--accent-rgb), 0.08) 40%,
+    var(--bg-elevated) 60%,
+    var(--bg-elevated) 100%
+  );
+  background-size: 300% 100%;
+  animation: shimmer-premium 2s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes shimmer-premium {
+  0%   { background-position: 100% 50%; }
+  100% { background-position: -100% 50%; }
+}
+
+/* ============================================================
+   Sync indicator
+   ============================================================ */
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.sync-dot-online  { background: #10B981; box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+.sync-dot-syncing { background: #F59E0B; animation: pulse 1s ease-in-out infinite; }
+.sync-dot-offline { background: #6B7280; }
+.sync-dot-error   { background: #EF4444; box-shadow: 0 0 6px rgba(239,68,68,0.6); }
+
+/* ============================================================
+   Priority color tokens
+   ============================================================ */
+:root {
+  --priority-high:   #EF4444;
+  --priority-medium: #F59E0B;
+  --priority-low:    #22C55E;
+}
+
+/* ============================================================
+   Chip / Filter Pill (active tab alternative)
+   ============================================================ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1.5px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chip:active { transform: scale(0.95); }
+
+.chip-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.35);
+}
+
+/* ============================================================
+   Divider
+   ============================================================ */
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: var(--space-2) 0;
+}
+
+/* ============================================================
+   Empty state
+   ============================================================ */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  gap: 12px;
+  text-align: center;
+}
+
+.empty-state-icon {
+  font-size: 48px;
+  opacity: 0.6;
+  animation: float-gentle 3s ease-in-out infinite;
+}
+
+.empty-state-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.empty-state-desc {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  max-width: 240px;
+  line-height: 1.6;
+}
+
+/* ============================================================
+   Floating action button (FAB)
+   ============================================================ */
+.fab {
+  position: fixed;
+  bottom: calc(var(--nav-height) + 16px);
+  right: 16px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #A855F7);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.45);
+  transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  z-index: 40;
+}
+
+.fab:hover  { transform: scale(1.1); box-shadow: 0 12px 32px rgba(var(--accent-rgb), 0.55); }
+.fab:active { transform: scale(0.94); }
+
+/* ============================================================
+   New Premium Animations — v2 Enhancement
+   ============================================================ */
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  20%       { transform: rotate(-8deg); }
+  40%       { transform: rotate(8deg); }
+  60%       { transform: rotate(-5deg); }
+  80%       { transform: rotate(5deg); }
+}
+
+@keyframes sticker-pop {
+  0%   { transform: scale(0) rotate(-15deg); opacity: 0; }
+  60%  { transform: scale(1.15) rotate(5deg); opacity: 1; }
+  80%  { transform: scale(0.95) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  15%       { transform: rotate(15deg) scale(1.1); }
+  30%       { transform: rotate(-12deg) scale(1.1); }
+  45%       { transform: rotate(10deg) scale(1.05); }
+  60%       { transform: rotate(-8deg) scale(1.05); }
+  75%       { transform: rotate(5deg); }
+}
+
+@keyframes sparkle-burst {
+  0%   { transform: scale(0) rotate(0deg); opacity: 0; }
+  50%  { transform: scale(1.4) rotate(180deg); opacity: 1; }
+  100% { transform: scale(0) rotate(360deg); opacity: 0; }
+}
+
+@keyframes float-big {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  33%       { transform: translateY(-10px) rotate(2deg); }
+  66%       { transform: translateY(-5px) rotate(-2deg); }
+}
+
+@keyframes rainbow-shift {
+  0%   { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes notification-slide-in {
+  from { transform: translateX(120%) scale(0.9); opacity: 0; }
+  to   { transform: translateX(0) scale(1); opacity: 1; }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.5); }
+  50%       { box-shadow: 0 0 24px 6px rgba(var(--accent-rgb), 0.2); }
+}
+
+/* Sticker utility classes */
+.sticker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: sticker-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sticker-sm  { font-size: 24px; }
+.sticker-md  { font-size: 36px; }
+.sticker-lg  { font-size: 52px; }
+.sticker-xl  { font-size: 72px; }
+
+.sticker-float { animation: float-big 4s ease-in-out infinite; }
+.sticker-wiggle { animation: wiggle 1.5s ease-in-out infinite; }
+.sticker-bounce {
+  animation: bounce-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both, float-gentle 3s 0.5s ease-in-out infinite;
+}
+
+/* Notification bell animation */
+.bell-ring { animation: bell-ring 1s cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+/* Notification card slide */
+.notif-card-in { animation: notification-slide-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* Glow card */
+.card-glow {
+  animation: glow-pulse 3s ease-in-out infinite;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+}
+
+/* Weekend / holiday full-screen sticker banner */
+.weekend-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(145deg,
+    rgba(var(--accent-rgb), 0.08) 0%,
+    rgba(168, 85, 247, 0.06) 50%,
+    rgba(236, 72, 153, 0.04) 100%
+  );
+  border: 1px solid rgba(var(--accent-rgb), 0.12);
+  text-align: center;
+  gap: 8px;
+}
+
+/* Subject badge pill */
+.subject-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Editable field highlight */
+.editable-row {
+  transition: background 0.2s ease;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  margin: -4px -8px;
+}
+
+.editable-row:hover {
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+.editable-row.editing {
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: 0 0 0 1.5px rgba(var(--accent-rgb), 0.3) inset;
 }

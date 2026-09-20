@@ -8,6 +8,9 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { UserSettings } from '@/lib/store';
+import { SUBJECTS } from '@/lib/timetable-data';
+import { EditableSubjectRow } from '@/components/profile/EditableSubjectRow';
+import { BookOpen } from 'lucide-react';
 
 const ACCENT_COLORS = [
   { hex: '#7C3AED', label: 'Purple' },
@@ -50,6 +53,51 @@ const AI_MODELS = [
 ];
 
 type Section = 'identity' | 'college' | 'appearance' | 'ai' | 'alarm' | 'sleep' | 'notifications' | 'data';
+
+// ── My Subjects Section (standalone, uses context directly) ────────────────────
+function SubjectsSection() {
+  const [collapsed, setCollapsed] = useState(false);
+  const subjectList = Object.values(SUBJECTS);
+
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <button
+        onClick={() => setCollapsed(!collapsed)}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '14px 18px', background: 'var(--bg-surface)',
+          border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
+          cursor: 'pointer', color: 'var(--text-primary)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: 10,
+            background: 'rgba(var(--accent-rgb),0.12)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <BookOpen size={15} color="var(--accent)" />
+          </div>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>My Subjects</div>
+            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 1 }}>
+              Edit display names, faculty &amp; rooms (device-only)
+            </div>
+          </div>
+        </div>
+        <span style={{ fontSize: 18, color: 'var(--text-tertiary)' }}>{collapsed ? '▸' : '▾'}</span>
+      </button>
+
+      {!collapsed && (
+        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {subjectList.map(subject => (
+            <EditableSubjectRow key={subject.id} subject={subject} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { data, isLoaded, updateSettings } = useApp();
@@ -298,6 +346,9 @@ export default function ProfilePage() {
         </div>
       </SettingSection>
 
+      {/* ── My Subjects (editable) ── */}
+      <SubjectsSection />
+
       {/* ── Appearance ── */}
       <SettingSection icon={<Palette size={16} />} title="Appearance" section="appearance" collapsed={isCollapsed('appearance')} onToggle={() => toggleSection('appearance')}>
         <div>
@@ -468,6 +519,30 @@ export default function ProfilePage() {
             {[5, 10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} minutes before</option>)}
           </select>
         </FieldRow>
+        <FieldRow label="Class Reminder (push notification)">
+          <select className="input"
+            value={s.classReminderMinutes ?? 15}
+            onChange={(e) => patch({ classReminderMinutes: parseInt(e.target.value) })}
+            id="setting-class-reminder">
+            {[5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m} min before class</option>)}
+          </select>
+        </FieldRow>
+        <div style={{
+          padding: '10px 14px', borderRadius: 10, fontSize: 12, lineHeight: 1.6,
+          background: typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
+            ? '#10B98112' : '#F59E0B10',
+          border: `1px solid ${typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
+            ? '#10B98130' : '#F59E0B30'}`,
+          color: 'var(--text-secondary)',
+        }}>
+          {typeof window !== 'undefined' && 'Notification' in window
+            ? Notification.permission === 'granted'
+              ? '✅ Push notifications are enabled. You\'ll get reminders before each class.'
+              : Notification.permission === 'denied'
+                ? '❌ Notifications blocked. Enable them in your browser/OS settings.'
+                : '🔔 Go to the Home page to enable class reminders.'
+            : '⚠️ Your browser does not support push notifications.'}
+        </div>
         <div>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-tertiary)', letterSpacing: '0.04em', marginBottom: 8 }}>NOTIFICATION SOUND</div>
           {s?.sounds?.notifSoundBase64 ? (

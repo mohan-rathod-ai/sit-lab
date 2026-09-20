@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, CalendarDays, CheckSquare, BookOpen, User } from 'lucide-react';
+import { useApp } from '@/lib/app-context';
+import { getDaysUntil, getTodayClasses, getCurrentTimeMinutes, timeToMinutes } from '@/lib/time-utils';
 
 const NAV_ITEMS = [
   { href: '/home',     icon: Home,         label: 'Home'     },
@@ -13,6 +15,21 @@ const NAV_ITEMS = [
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { data } = useApp();
+
+  // Count overdue tasks for badge
+  const overdueBadge = data.tasks.filter(t => {
+    if (t.status !== 'pending' || !t.dueDate) return false;
+    return getDaysUntil(new Date(t.dueDate + 'T00:00:00')) < 0;
+  }).length;
+
+  // Class starting soon badge for Schedule tab (within 30 min, non-Sunday)
+  const nowMin = getCurrentTimeMinutes();
+  const todayDay = new Date().getDay();
+  const classAlertBadge = todayDay !== 0 && getTodayClasses(data.timetable).some(cls => {
+    const start = timeToMinutes(cls.startTime);
+    return start > nowMin && start - nowMin <= 30;
+  });
 
   return (
     <nav
@@ -110,6 +127,38 @@ export function BottomNav() {
                 strokeWidth={active ? 2.5 : 1.8}
                 style={{ filter: active ? 'drop-shadow(0 0 4px rgba(var(--accent-rgb),0.5))' : 'none' }}
               />
+              {/* Overdue badge on Tasks */}
+              {href === '/tasks' && overdueBadge > 0 && (
+                <div style={{
+                  position: 'absolute',
+                  top: -2, right: -2,
+                  width: overdueBadge > 9 ? 18 : 14,
+                  height: 14,
+                  borderRadius: 7,
+                  background: '#EF4444',
+                  color: '#fff',
+                  fontSize: 8,
+                  fontWeight: 900,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '1.5px solid var(--bg-base)',
+                  lineHeight: 1,
+                }}>
+                  {overdueBadge > 9 ? '9+' : overdueBadge}
+                </div>
+              )}
+              {/* Class soon pulse dot on Schedule tab */}
+              {href === '/schedule' && classAlertBadge && (
+                <div style={{
+                  position: 'absolute', top: -2, right: -2,
+                  width: 10, height: 10, borderRadius: '50%',
+                  background: '#F59E0B',
+                  border: '1.5px solid var(--bg-base)',
+                  animation: 'pulse-glow 1.5s ease-in-out infinite',
+                  boxShadow: '0 0 6px rgba(245,158,11,0.7)',
+                }} />
+              )}
             </div>
 
             <span style={{

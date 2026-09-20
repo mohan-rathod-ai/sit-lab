@@ -3,6 +3,110 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Send, Globe, Sparkles, Bot, ChevronDown, Link as LinkIcon, Loader2, RotateCcw } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import { sendAIMessage, fetchAndSummarizeURL, type AIMessage } from '@/lib/ai-client';
+import {
+  searchFaculty,
+  getCurrentFacultyStatus,
+  generateAvailabilityAnswer,
+  getFacultyBySubject,
+  getFacultyFreeBetween,
+  STATUS_CONFIG,
+} from '@/lib/faculty-engine';
+import { FACULTY_PROFILES, FACULTY_BY_ID } from '@/lib/faculty-data';
+
+/**
+ * Faculty timetable interceptor.
+ * Returns a structured answer if the query is about faculty availability/schedule.
+ * Returns null if this is a general question (pass to LLM).
+ */
+function interceptFacultyQuery(text: string): string | null {
+  const q = text.toLowerCase();
+
+  // Patterns: "is [name] free", "is [name] available", "when can I meet [name]"
+  // "what classes does [name] take", "who teaches [subject]", "free between"
+  const isFacultyQuery =
+    /\b(free|available|busy|class|schedule|meet|timetable|when|lecture|lab)\b/.test(q) &&
+    (
+      FACULTY_PROFILES.some(f => q.includes(f.name.toLowerCase().split(' ').slice(-1)[0]) || q.includes(f.name.toLowerCase().split(' ')[1]?.toLowerCase() ?? '')) ||
+      /who teaches|teaches who|faculty for|professor for|sir|madam|ma'am/.test(q) ||
+      /free between|free from|free at|free now/.test(q) ||
+      /all faculty|which faculty|lecturers? (free|available|busy)/.test(q)
+    );
+
+  if (!isFacultyQuery) return null;
+
+  // "is [faculty] free now" or "is [faculty] free today"
+  const isFreeNowMatch = q.match(/is\s+(.+?)\s+(free|available|busy)/);
+  if (isFreeNowMatch) {
+    const nameQuery = isFreeNowMatch[1].trim();
+    const results = searchFaculty(nameQuery, false);
+    if (results.length > 0) {
+      const faculty = results[0].faculty;
+      return generateAvailabilityAnswer(faculty.id);
+    }
+  }
+
+  // "when can I meet [name]"
+  const meetMatch = q.match(/meet\s+(.+?)(?:\?|$|today|tomorrow)/);
+  if (meetMatch) {
+    const nameQuery = meetMatch[1].trim();
+    const results = searchFaculty(nameQuery, false);
+    if (results.length > 0) {
+      return generateAvailabilityAnswer(results[0].faculty.id);
+    }
+  }
+
+  // "who teaches [subject]"
+  const teachesMatch = q.match(/who teaches\s+(.+?)(?:\?|$)/);
+  if (teachesMatch) {
+    const subjectQuery = teachesMatch[1].trim();
+    const faculty = getFacultyBySubject(subjectQuery);
+    if (faculty.length > 0) {
+      return faculty
+        .map(f => {
+          const status = getCurrentFacultyStatus(f.id);
+          return `**${f.name}** (${f.department})\n${STATUS_CONFIG[status.currentStatus].emoji} ${status.statusLabel}`;
+        })
+        .join('\n\n');
+    }
+    return `No faculty found for subject "${subjectQuery}" in the current official records (Section M only).`;
+  }
+
+  // "[name]'s schedule" or "[name] timetable"
+  const scheduleMatch = q.match(/(.+?)(?:'s|s)\s+(schedule|timetable|classes)/);
+  if (scheduleMatch) {
+    const nameQuery = scheduleMatch[1].trim();
+    const results = searchFaculty(nameQuery, false);
+    if (results.length > 0) {
+      return generateAvailabilityAnswer(results[0].faculty.id);
+    }
+  }
+
+  // Generic name lookup
+  for (const f of FACULTY_PROFILES) {
+    const parts = f.name.toLowerCase().split(' ');
+    if (parts.some(p => p.length > 3 && q.includes(p))) {
+      return generateAvailabilityAnswer(f.id);
+    }
+  }
+
+  // "free now" / "who is free"
+  if (/who is free|free now|free faculty|available faculty/.test(q)) {
+    const now = new Date();
+    const day = now.getDay();
+    const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const freeList = FACULTY_PROFILES.filter(f => {
+      try { return getCurrentFacultyStatus(f.id).currentStatus === 'FREE'; } catch { return false; }
+    });
+    if (freeList.length === 0) {
+      return '🟡 No faculty appear scheduled as free at this moment according to the timetable.';
+    }
+    return `**Faculty scheduled as free now (${timeStr} IST):**\n\n` +
+      freeList.map(f => `🟢 ${f.name}`).join('\n') +
+      '\n\n_Scheduled availability only — not physical location. Source: Official Timetable._';
+  }
+
+  return null;
+}
 
 interface ChatMsg {
   role: 'user' | 'assistant';
@@ -23,11 +127,11 @@ interface ConfettiPiece {
 const CONFETTI_COLORS = ['#7C3AED', '#A855F7', '#EC4899', '#F59E0B', '#10B981', '#3B82F6', '#EF4444'];
 
 const QUICK_PROMPTS = [
+  '🧑‍🏫 Is Dr. Poornima free now?',
+  '📚 Who teaches Operating Systems?',
+  '🕐 When can I meet Dr. Pramodh?',
   '📅 What should I study today?',
-  '📊 How is my attendance?',
   '🧠 Explain Data Structures',
-  '💡 Motivate me to study!',
-  '📝 Create a revision plan',
   '🎯 Tips for exam prep',
 ];
 
@@ -108,6 +212,24 @@ export function FloatingAIBot() {
     setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
 
+    // ── Faculty Timetable Interceptor ──────────────────────────────────────────
+    // Answer faculty/timetable questions from structured data (no LLM needed).
+    // This is more accurate and works even without an API key.
+    const timetableAnswer = interceptFacultyQuery(userText);
+    if (timetableAnswer) {
+      const assistantMsg: ChatMsg = {
+        role: 'assistant',
+        content: timetableAnswer,
+        note: '📊 Answered from official timetable data — no AI required',
+        modelUsed: 'timetable-engine',
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+      setIsLoading(false);
+      spawnConfetti();
+      return;
+    }
+    // ── End Interceptor ────────────────────────────────────────────────────────
+
     const historyForAI: AIMessage[] = messages
       .slice(-8)
       .map((m) => ({ role: m.role, content: m.content }));
@@ -176,15 +298,19 @@ export function FloatingAIBot() {
               inset: -8,
               borderRadius: '50%',
               border: '2px solid rgba(var(--accent-rgb), 0.4)',
-              animation: 'ripple 2s ease-out infinite',
+              animation: 'ripple 2.5s ease-out infinite',
+              willChange: 'transform, opacity',
+              pointerEvents: 'none',
             }} />
             <div style={{
               position: 'absolute',
               inset: -4,
               borderRadius: '50%',
               border: '1.5px solid rgba(var(--accent-rgb), 0.3)',
-              animation: 'ripple 2s ease-out infinite',
-              animationDelay: '0.5s',
+              animation: 'ripple 2.5s ease-out infinite',
+              animationDelay: '0.7s',
+              willChange: 'transform, opacity',
+              pointerEvents: 'none',
             }} />
           </>
         )}
@@ -204,8 +330,9 @@ export function FloatingAIBot() {
             justifyContent: 'center',
             boxShadow: '0 8px 32px rgba(var(--accent-rgb), 0.5), 0 2px 8px rgba(0,0,0,0.2)',
             transition: 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease',
-            transform: isOpen ? 'scale(0.9) rotate(10deg)' : 'scale(1)',
-            animation: isOpen ? 'none' : botCelebrating ? 'celebrate 0.6s ease' : 'float 3s ease-in-out infinite',
+            transform: isOpen ? 'scale(0.9)' : 'scale(1)',
+            animation: isOpen ? 'none' : botCelebrating ? 'celebrate 0.6s ease' : 'float 4s ease-in-out infinite',
+            willChange: 'transform',
             position: 'relative',
           }}
         >

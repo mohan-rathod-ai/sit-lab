@@ -1,8 +1,9 @@
 'use client';
 import { useMemo } from 'react';
-import { MapPin, User2, Coffee, CheckCircle2 } from 'lucide-react';
+import { MapPin, User2, Coffee, CheckCircle2, Utensils } from 'lucide-react';
 import { TimetableEntry, SUBJECTS } from '@/lib/timetable-data';
 import { formatTimeRange, timeToMinutes, getCurrentTimeMinutes } from '@/lib/time-utils';
+import { useApp } from '@/lib/app-context';
 
 interface TodayTimelineProps {
   classes: TimetableEntry[];
@@ -18,6 +19,7 @@ interface TimelineItem {
 }
 
 export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
+  const { data } = useApp();
   const items = useMemo<TimelineItem[]>(() => {
     const result: TimelineItem[] = [];
     for (let i = 0; i < classes.length; i++) {
@@ -66,27 +68,28 @@ export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
       <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {items.map((item) => {
           if (item.type === 'lunch' || item.type === 'break') {
+            const isLunch = item.type === 'lunch';
             return (
               <div key={item.key} className="animate-fade-up" style={{ display: 'flex', alignItems: 'center', gap: 16, paddingLeft: 0 }}>
                 {/* Time column */}
                 <div style={{ width: 38, textAlign: 'right', fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 500, flexShrink: 0 }} />
                 {/* Dot */}
                 <div style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: '50%',
-                  background: 'var(--bg-base)',
-                  border: '2px dashed var(--border-strong)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  zIndex: 1,
+                  width: 18, height: 18, borderRadius: '50%',
+                  background: 'var(--bg-base)', border: '2px dashed var(--border-strong)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  flexShrink: 0, zIndex: 1,
                 }}>
-                  <Coffee size={9} color="var(--text-tertiary)" />
+                  {isLunch
+                    ? <Utensils size={8} color="var(--text-tertiary)" />
+                    : <Coffee size={9} color="var(--text-tertiary)" />}
                 </div>
                 {/* Label */}
-                <div style={{ fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  fontSize: 12, color: 'var(--text-tertiary)', fontStyle: 'italic',
+                }}>
+                  <span style={{ fontSize: 14 }}>{isLunch ? '🍱' : '☕'}</span>
                   {item.label} · {item.time}
                 </div>
               </div>
@@ -96,6 +99,11 @@ export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
           if (!item.entry) return null;
           const entry = item.entry;
           const subject = SUBJECTS[entry.subjectId];
+          // Apply local overrides
+          const overrides = data.settings.subjectOverrides?.[entry.subjectId];
+          const displayShortName = overrides?.shortName ?? subject.shortName;
+          const displayRoom = overrides?.room ?? (entry.room ?? subject.room);
+          const displayFaculty = overrides?.faculty ?? (entry.faculty ?? subject.faculty);
           const startMin = timeToMinutes(entry.startTime);
           const endMin = timeToMinutes(entry.endTime);
           const isPast = now > endMin;
@@ -147,11 +155,10 @@ export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 15 }}>{subject.icon}</span>
                       <span style={{
-                        fontSize: 14,
-                        fontWeight: 700,
+                        fontSize: 14, fontWeight: 700,
                         color: isPast ? 'var(--text-secondary)' : 'var(--text-primary)',
                       }}>
-                        {subject.shortName}
+                        {displayShortName}
                       </span>
                       {/* Type badge */}
                       {entry.type !== 'Lecture' && (
@@ -169,10 +176,10 @@ export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
                     </div>
                     <div style={{ marginTop: 4, display: 'flex', gap: 10, alignItems: 'center' }}>
                       <span style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                        <MapPin size={10} /> {entry.room ?? subject.room}
+                        <MapPin size={10} /> {displayRoom}
                       </span>
                       <span style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                        <User2 size={10} /> {(entry.faculty ?? subject.faculty).split(' ')[0]} {(entry.faculty ?? subject.faculty).split(' ').slice(-1)[0]}
+                        <User2 size={10} /> {displayFaculty.split(' ')[0]} {displayFaculty.split(' ').slice(-1)[0]}
                       </span>
                     </div>
                   </div>

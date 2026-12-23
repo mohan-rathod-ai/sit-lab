@@ -1,19 +1,38 @@
 'use client';
+
 import { useState, useEffect, useMemo } from 'react';
-import { Flame, TrendingUp, BookOpen, CheckSquare, Clock, ChevronRight, Zap, Cloud, CloudOff, Bell, BellOff, X } from 'lucide-react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
+import {
+  ArrowUpRight,
+  Bell,
+  BellOff,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Cloud,
+  CloudOff,
+  Flame,
+  Sparkles,
+  TrendingUp,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useApp } from '@/lib/app-context';
-import { SUBJECTS } from '@/lib/timetable-data';
+import { SUBJECTS, type TimetableEntry } from '@/lib/timetable-data';
 import { NextClassCard } from '@/components/home/NextClassCard';
 import { TodayTimeline } from '@/components/home/TodayTimeline';
 import { TasksWidget } from '@/components/home/TasksWidget';
 import { AIInsightCard } from '@/components/home/AIInsightCard';
 import { CountdownBanner } from '@/components/calendar/CountdownBanner';
+import { FeatureArcStrip } from '@/components/home/FeatureArcStrip';
 import {
-  getGreeting, formatDate, getTodayClasses, getNextClass,
-  getCurrentClass, timeToMinutes, getCurrentTimeMinutes,
+  getGreeting,
+  getNextClass,
+  getCurrentClass,
+  timeToMinutes,
+  getCurrentTimeMinutes,
 } from '@/lib/time-utils';
-import { TimetableEntry } from '@/lib/timetable-data';
 
 // ─── IST-aware helpers ────────────────────────────────────────────────────────
 
@@ -27,196 +46,173 @@ function getISTDayOfWeek(): number {
   return getISTNow().getDay();
 }
 
-function formatDateIST(d: Date): string {
-  // Use the IST date for display
-  const ist = getISTNow();
-  return ist.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+function formatDateIST(): string {
+  return getISTNow().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
-// ─── Quick Stat Card ──────────────────────────────────────────────────────────
-
-function QuickStat({
-  icon, label, value, color, sublabel
-}: {
-  icon: React.ReactNode; label: string; value: string | number;
-  color: string; sublabel?: string;
-}) {
-  return (
-    <div className="stat-card hover-lift" style={{ flex: 1, minWidth: 0 }}>
-      <div style={{
-        width: 36, height: 36, borderRadius: 10,
-        background: color + '18', display: 'flex', alignItems: 'center',
-        justifyContent: 'center', marginBottom: 4,
-      }}>
-        <div style={{ color }}>{icon}</div>
-      </div>
-      <div className="stat-card-value" style={{ color }}>{value}</div>
-      <div className="stat-card-label">{label}</div>
-      {sublabel && (
-        <div style={{ fontSize: 10, color: 'var(--text-tertiary)', marginTop: 2 }}>{sublabel}</div>
-      )}
-    </div>
-  );
-}
-
-// ─── Sync Status ──────────────────────────────────────────────────────────────
+// ─── Sync Badge ───────────────────────────────────────────────────────────────
 
 function SyncBadge({ isSyncing, lastSynced }: { isSyncing: boolean; lastSynced: string | null }) {
   const [isOnline, setIsOnline] = useState(true);
   useEffect(() => {
-    setIsOnline(navigator.onLine);
-    const on = () => setIsOnline(true);
-    const off = () => setIsOnline(false);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+    const sync = () => setIsOnline(navigator.onLine);
+    sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
   }, []);
 
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 5,
-      padding: '5px 10px', borderRadius: 20,
-      background: 'var(--bg-surface)', border: '1px solid var(--border)',
-      fontSize: 11, fontWeight: 600,
-    }}>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '4px 10px',
+        borderRadius: 999,
+        background: 'rgba(255,255,255,0.14)',
+        border: '1px solid rgba(255,255,255,0.22)',
+        backdropFilter: 'blur(12px)',
+        fontSize: 11,
+        fontWeight: 600,
+        color: '#FFFFFF',
+      }}
+    >
       {!isOnline ? (
-        <><CloudOff size={12} style={{ color: '#6B7280' }} /><span style={{ color: '#6B7280' }}>Offline</span></>
+        <>
+          <CloudOff size={12} /> Offline
+        </>
       ) : isSyncing ? (
-        <><div className="sync-dot sync-dot-syncing" /><span style={{ color: '#F59E0B' }}>Syncing…</span></>
+        <>
+          <span className="sync-dot sync-dot-syncing" /> Syncing…
+        </>
       ) : (
-        <><Cloud size={12} style={{ color: '#10B981' }} /><span style={{ color: '#10B981' }}>Synced{lastSynced ? ` ${lastSynced}` : ''}</span></>
+        <>
+          <Cloud size={12} style={{ color: 'var(--lime)' }} />
+          Synced{lastSynced ? ` · ${lastSynced}` : ''}
+        </>
       )}
-    </div>
+    </span>
   );
 }
 
-// ─── Daily Progress Ring ──────────────────────────────────────────────────────
-
-function DayProgressRing({ percent }: { percent: number }) {
-  const r = 22;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (percent / 100) * circ;
-  return (
-    <div style={{ position: 'relative', width: 56, height: 56, flexShrink: 0 }}>
-      <svg width="56" height="56" style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx="28" cy="28" r={r} fill="none" stroke="var(--border)" strokeWidth="4" />
-        <circle
-          cx="28" cy="28" r={r} fill="none"
-          stroke="var(--accent)" strokeWidth="4"
-          strokeDasharray={circ} strokeDashoffset={offset}
-          strokeLinecap="round"
-          style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1)' }}
-        />
-      </svg>
-      <div style={{
-        position: 'absolute', inset: 0, display: 'flex',
-        alignItems: 'center', justifyContent: 'center',
-        fontSize: 11, fontWeight: 800, color: 'var(--accent)',
-      }}>
-        {Math.round(percent)}%
-      </div>
-    </div>
-  );
-}
-
-// ─── Notification Permission Card ─────────────────────────────────────────────
+// ─── Notification Prompt ──────────────────────────────────────────────────────
 
 function NotificationCard({ onEnable, onDismiss }: { onEnable: () => void; onDismiss: () => void }) {
   return (
-    <div
-      className="animate-fade-up notif-card-in"
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
       style={{
-        marginBottom: 16, borderRadius: 'var(--radius-lg)',
-        background: 'linear-gradient(135deg, rgba(var(--accent-rgb),0.12), rgba(168,85,247,0.08))',
-        border: '1px solid rgba(var(--accent-rgb),0.2)',
-        padding: '16px 18px',
-        display: 'flex', alignItems: 'center', gap: 14,
+        borderRadius: 'var(--radius-lg)',
+        background: 'var(--obsidian)',
+        color: '#FFFFFF',
+        border: '1px solid rgba(200,255,62,0.28)',
+        padding: '16px 20px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        flexWrap: 'wrap',
       }}
     >
-      {/* Bell sticker */}
-      <div className="bell-ring" style={{ fontSize: 32, flexShrink: 0 }}>🔔</div>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 3 }}>
-          Enable class reminders
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 12,
+          background: 'rgba(200,255,62,0.15)',
+          color: 'var(--lime)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <Bell size={19} />
+      </div>
+      <div style={{ flex: '1 1 200px' }}>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>Enable smart class reminders</div>
+        <div style={{ fontSize: 12, opacity: 0.72, marginTop: 2 }}>
+          Heads-up 15 minutes before every session, even offline.
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', lineHeight: 1.5 }}>
-          Get notified {15} min before each class, even when the app is closed.
-        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button
           id="enable-notifications-btn"
           onClick={onEnable}
+          className="btn-lime"
+          style={{ padding: '7px 14px', fontSize: 12 }}
+        >
+          Enable
+        </button>
+        <button
+          onClick={onDismiss}
+          aria-label="Dismiss notification prompt"
           style={{
-            marginTop: 10, padding: '7px 16px',
-            background: 'var(--accent)', color: 'white',
-            border: 'none', borderRadius: 'var(--radius-pill)',
-            fontSize: 12, fontWeight: 700, cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(var(--accent-rgb),0.35)',
+            background: 'rgba(255,255,255,0.1)',
+            border: 'none',
+            borderRadius: '50%',
+            width: 30,
+            height: 30,
+            cursor: 'pointer',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          ✨ Enable Reminders
+          <X size={14} />
         </button>
       </div>
-      <button
-        onClick={onDismiss}
-        style={{
-          background: 'none', border: 'none', cursor: 'pointer',
-          color: 'var(--text-tertiary)', padding: 4, flexShrink: 0,
-          lineHeight: 1, fontSize: 16,
-        }}
-        aria-label="Dismiss notification prompt"
-      >
-        <X size={16} />
-      </button>
-    </div>
+    </motion.div>
   );
 }
 
-// ─── Weekend / Sunday Banner ──────────────────────────────────────────────────
+// ─── Day Progress Ring ────────────────────────────────────────────────────────
 
-function WeekendBanner({ name }: { name: string }) {
-  const ist = getISTNow();
-  const isActuallySunday = ist.getDay() === 0;
-  const isSaturday = ist.getDay() === 6;
-
-  const stickers = isActuallySunday
-    ? ['😴', '🌟', '🎮', '📚', '☕']
-    : ['🎉', '🌤️', '⚡', '🎵', '🏃'];
-
+function DayProgressRing({ percent }: { percent: number }) {
+  const r = 20;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (percent / 100) * circ;
   return (
-    <div className="weekend-banner animate-fade-up" style={{ marginBottom: 20 }}>
-      {/* Floating sticker cluster */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        {stickers.map((s, i) => (
-          <span
-            key={i}
-            className="sticker sticker-md"
-            style={{
-              animationDelay: `${i * 0.1}s`,
-              animation: `sticker-pop 0.4s ${i * 0.1}s cubic-bezier(0.34,1.56,0.64,1) both, float-gentle ${2.5 + i * 0.3}s ${i * 0.1 + 0.5}s ease-in-out infinite`,
-            }}
-          >
-            {s}
-          </span>
-        ))}
+    <div style={{ position: 'relative', width: 52, height: 52, flexShrink: 0 }}>
+      <svg width="52" height="52" style={{ transform: 'rotate(-90deg)' }}>
+        <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="4" />
+        <circle
+          cx="26"
+          cy="26"
+          r={r}
+          fill="none"
+          stroke="var(--lime)"
+          strokeWidth="4"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.4,0,0.2,1)' }}
+        />
+      </svg>
+      <div
+        className="font-mono-num"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 11,
+          fontWeight: 700,
+          color: '#FFFFFF',
+        }}
+      >
+        {Math.round(percent)}%
       </div>
-      <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>
-        {isActuallySunday ? `Rest day, ${name}! 😴` : `Saturday vibes, ${name}! 🎉`}
-      </div>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-        {isActuallySunday
-          ? 'No classes today — recharge, relax & prepare for the week ahead.'
-          : 'Labs day — check your schedule for any Saturday sessions.'}
-      </div>
-      {isActuallySunday && (
-        <div style={{
-          marginTop: 12, padding: '8px 16px',
-          background: 'rgba(var(--accent-rgb),0.1)', borderRadius: 'var(--radius-pill)',
-          fontSize: 12, fontWeight: 600, color: 'var(--accent)',
-          display: 'inline-flex', alignItems: 'center', gap: 6,
-        }}>
-          📅 Next classes: Monday
-        </div>
-      )}
     </div>
   );
 }
@@ -225,34 +221,35 @@ function WeekendBanner({ name }: { name: string }) {
 
 export default function HomePage() {
   const { data, isLoaded, completeTask, isSyncing, lastSynced, updateSettings } = useApp();
-  const [now, setNow] = useState(new Date());
-  const [showNotifCard, setShowNotifCard] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [notifPromptDismissed, setNotifPromptDismissed] = useState(false);
+  const [notifPromptForced, setNotifPromptForced] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(id);
   }, []);
 
-  // Check if we should show notification card
-  useEffect(() => {
-    if (!isLoaded) return;
-    if (typeof window === 'undefined') return;
-    if (!('Notification' in window)) return;
-    const perm = data.settings.notificationsPermission ?? 'default';
-    if (Notification.permission === 'granted') return;
-    if (perm === 'dismissed') return;
-    if (perm === 'denied') return;
-    setShowNotifCard(true);
-  }, [isLoaded, data.settings.notificationsPermission]);
+  const canUseNotifications = typeof window !== 'undefined' && 'Notification' in window;
+  const browserNotifGranted = canUseNotifications && Notification.permission === 'granted';
+  const showNotifCard =
+    isLoaded &&
+    canUseNotifications &&
+    !notifPromptDismissed &&
+    !browserNotifGranted &&
+    (notifPromptForced ||
+      ((data.settings.notificationsPermission ?? 'default') !== 'dismissed' &&
+        (data.settings.notificationsPermission ?? 'default') !== 'denied'));
 
   const handleEnableNotifications = async () => {
     if (!('Notification' in window)) return;
     const result = await Notification.requestPermission();
     updateSettings({ notificationsPermission: result as 'granted' | 'denied' | 'default' });
-    setShowNotifCard(false);
+    setNotifPromptDismissed(true);
+    setNotifPromptForced(false);
     if (result === 'granted') {
-      new Notification('🔔 ClassFlow Reminders Active!', {
-        body: "You'll get a heads-up before each class. 🎓",
+      new Notification('ClassFlow Reminders Active', {
+        body: "You'll get a heads-up before each class.",
         icon: '/icon-192.png',
       });
     }
@@ -260,18 +257,15 @@ export default function HomePage() {
 
   const handleDismissNotif = () => {
     updateSettings({ notificationsPermission: 'dismissed' });
-    setShowNotifCard(false);
+    setNotifPromptDismissed(true);
+    setNotifPromptForced(false);
   };
 
-  // IST-aware day
   const istDayOfWeek = getISTDayOfWeek();
   const isSunday = istDayOfWeek === 0;
 
   const todayClasses: TimetableEntry[] = useMemo(() => {
-    if (!isLoaded) return [];
-    // On Sunday, return empty (no classes)
-    if (isSunday) return [];
-    // Use IST day
+    if (!isLoaded || isSunday) return [];
     return data.timetable
       .filter(e => e.day === istDayOfWeek && e.active)
       .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
@@ -293,344 +287,489 @@ export default function HomePage() {
     if (!nextClass || currentClass) return 0;
     const nowMin = getCurrentTimeMinutes();
     const start = timeToMinutes(nextClass.startTime);
-    const diff = start - nowMin;
-    return diff > 0 ? diff : 0;
+    return Math.max(0, start - nowMin);
   }, [nextClass, currentClass]);
 
   const greeting = getGreeting();
-  const dateStr = formatDateIST(now); // IST-aware date
+  const dateStr = formatDateIST();
   const firstName = data.settings.name?.split(' ')[0] || 'Student';
 
   const practiceTasks = data.tasks.filter(t => t.category === 'practice');
   const maxStreak = practiceTasks.reduce((max, t) => Math.max(max, t.streakCount ?? 0), 0);
   const todayPractice = practiceTasks.filter(t => t.status === 'pending').length;
-
   const pendingAcademic = data.tasks.filter(t => t.status === 'pending' && t.category === 'academic').length;
   const completedToday = data.tasks.filter(t => {
     if (t.status !== 'completed' || !t.completedAt) return false;
     return new Date(t.completedAt).toDateString() === new Date().toDateString();
   }).length;
 
-  // Day progress (% of working day passed, 8AM–6PM)
   const dayProgress = useMemo(() => {
     const nowMin = getCurrentTimeMinutes();
-    const start = 8 * 60;
-    const end = 18 * 60;
-    return Math.max(0, Math.min(100, ((nowMin - start) / (end - start)) * 100));
+    return Math.max(0, Math.min(100, ((nowMin - 8 * 60) / (10 * 60)) * 100));
   }, []);
-
-  const classesAttended = data.attendance.filter(a => {
-    const today = new Date().toISOString().split('T')[0];
-    return a.date === today && a.status === 'present';
-  }).length;
 
   if (!isLoaded) {
     return (
       <div className="screen">
-        <div className="shimmer" style={{ height: 28, width: '55%', marginBottom: 8 }} />
-        <div className="shimmer" style={{ height: 16, width: '35%', marginBottom: 28 }} />
-        <div className="shimmer" style={{ height: 120, marginBottom: 20 }} />
-        <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-          <div className="shimmer" style={{ flex: 1, height: 90 }} />
-          <div className="shimmer" style={{ flex: 1, height: 90 }} />
-          <div className="shimmer" style={{ flex: 1, height: 90 }} />
+        <div className="skeleton" style={{ height: 320, borderRadius: 'var(--radius-xl)', marginBottom: 20 }} />
+        <div className="bento-stats-grid" style={{ marginBottom: 20 }}>
+          <div className="skeleton" style={{ height: 148, borderRadius: 'var(--radius-lg)' }} />
+          <div className="skeleton" style={{ height: 148, borderRadius: 'var(--radius-lg)' }} />
+          <div className="skeleton" style={{ height: 148, borderRadius: 'var(--radius-lg)' }} />
+          <div className="skeleton" style={{ height: 148, borderRadius: 'var(--radius-lg)' }} />
         </div>
-        <div className="shimmer" style={{ height: 200 }} />
       </div>
     );
   }
 
+  const upcomingExams = data.exams
+    .filter(e => new Date(e.date) >= now)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .slice(0, 4);
+
   return (
-    <div className="screen">
+    <div className="screen" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {/* ─── Hero Banner (Aeline Sky/Emerald + Astro Condensed + Creative Sparks Grid) ─── */}
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className="hero-v2"
+      >
+        <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* Top Status Pill Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '5px 12px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.14)',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  fontSize: 11,
+                  fontWeight: 650,
+                  letterSpacing: '0.03em',
+                }}
+              >
+                <Sparkles size={12} style={{ color: 'var(--lime)' }} />
+                {dateStr}
+              </span>
+              <SyncBadge isSyncing={isSyncing} lastSynced={lastSynced} />
+            </div>
 
-      {/* ─── Header ─── */}
-      <div className="animate-fade-up" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div>
-          <h1 style={{
-            fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.2,
-            color: 'var(--text-primary)',
-          }}>
-            {greeting}, {firstName} 👋
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4, fontWeight: 500 }}>
-            {dateStr}
-          </p>
-        </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {!isSunday && <DayProgressRing percent={dayProgress} />}
+              {typeof window !== 'undefined' && 'Notification' in window && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!browserNotifGranted) {
+                      setNotifPromptDismissed(false);
+                      setNotifPromptForced(true);
+                    }
+                  }}
+                  aria-label="Notification status"
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: '50%',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    background: 'rgba(255,255,255,0.12)',
+                    color: Notification.permission === 'granted' ? 'var(--lime)' : '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {Notification.permission === 'granted' ? <Bell size={16} /> : <BellOff size={16} />}
+                </button>
+              )}
+            </div>
+          </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-          <Link href="/profile" aria-label="Profile" style={{
-            width: 42, height: 42, borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--accent), #A855F7)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 16, fontWeight: 800, color: 'white', textDecoration: 'none',
-            boxShadow: '0 4px 12px rgba(var(--accent-rgb), 0.35)',
-            flexShrink: 0,
-          }}>
-            {firstName.charAt(0).toUpperCase()}
-          </Link>
-          <SyncBadge isSyncing={isSyncing} lastSynced={lastSynced} />
+          {/* Center Editorial Hero Copy */}
+          <div style={{ textAlign: 'center', maxWidth: 820, margin: '6px auto 0' }}>
+            <h1 className="hero-v2-title">
+              {greeting},{' '}
+              <span style={{ color: 'var(--lime)' }}>{firstName}</span>
+            </h1>
+            <p
+              style={{
+                fontSize: 'clamp(13px, 1.8vw, 16px)',
+                color: 'rgba(255,255,255,0.84)',
+                marginTop: 12,
+                maxWidth: 560,
+                marginInline: 'auto',
+                lineHeight: 1.55,
+              }}
+            >
+              {isSunday
+                ? 'Rest day — recharge, review saved papers, and set up your week ahead.'
+                : `${todayClasses.length} classes scheduled today · ${pendingAcademic} tasks pending · ${completedToday} finished today.`}
+            </p>
+
+            {/* Primary Pill CTA Row */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+                flexWrap: 'wrap',
+                marginTop: 22,
+              }}
+            >
+              <Link href="/question-papers" prefetch={false} className="btn-lime">
+                <span>Question Papers</span>
+                <span className="btn-lime-arrow">
+                  <ArrowUpRight size={15} strokeWidth={2.5} />
+                </span>
+              </Link>
+              <Link
+                href="/schedule"
+                prefetch={false}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '12px 20px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.14)',
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  color: '#FFFFFF',
+                  fontSize: 13,
+                  fontWeight: 650,
+                  textDecoration: 'none',
+                  backdropFilter: 'blur(12px)',
+                  transition: 'background 0.2s ease',
+                }}
+              >
+                <CalendarDays size={15} />
+                <span>View Schedule</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Signature Curved Showcase Strip inside Hero */}
+          <FeatureArcStrip
+            counts={{
+              tasks: pendingAcademic + todayPractice,
+              notes: data.notes.length,
+              classes: todayClasses.length,
+            }}
+          />
         </div>
-      </div>
+      </motion.section>
 
       {/* ─── Notification Permission Card ─── */}
       {showNotifCard && (
         <NotificationCard onEnable={handleEnableNotifications} onDismiss={handleDismissNotif} />
       )}
 
-      {/* ─── Academic Countdown ─── */}
-      <div className="animate-fade-up" style={{ marginBottom: 16 }}>
-        <CountdownBanner />
-      </div>
+      {/* ─── Editorial Heading + Asymmetric Bento KPI Grid (Image 5 Aeline) ─── */}
+      <section aria-label="Dashboard overview" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ textAlign: 'center', paddingTop: 6 }}>
+          <div
+            className="font-mono-num"
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: 'var(--text-tertiary)',
+              marginBottom: 8,
+            }}
+          >
+            • Student Command Center
+          </div>
+          <h2 className="editorial-heading">
+            Built to keep your day{' '}
+            <span
+              className="inline-badge-dot"
+              style={{ background: 'var(--sky)', color: '#FFFFFF' }}
+              aria-hidden="true"
+            >
+              <Zap size={14} strokeWidth={2.6} />
+            </span>{' '}
+            sharper and{' '}
+            <span
+              className="inline-badge-dot"
+              style={{ background: 'var(--lime)', color: 'var(--lime-ink)' }}
+              aria-hidden="true"
+            >
+              <TrendingUp size={14} strokeWidth={2.6} />
+            </span>{' '}
+            faster
+          </h2>
+        </div>
 
-      {/* ─── Sunday / Weekend Banner ─── */}
-      {isSunday && <WeekendBanner name={firstName} />}
-
-      {/* ─── Day Progress Banner (non-Sunday only) ─── */}
-      {!isSunday && (
-        <div className="animate-fade-up card-gradient" style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <DayProgressRing percent={dayProgress} />
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-                Day Progress
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-                {todayClasses.length} classes today · {completedToday} tasks done
-              </div>
-              {maxStreak > 0 && (
-                <div style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 4,
-                  marginTop: 6, padding: '2px 8px',
-                  background: '#FEF3C720', border: '1px solid #FCD34D40',
-                  borderRadius: 20, fontSize: 11, fontWeight: 700, color: '#D97706',
-                }}>
-                  🔥 {maxStreak}-day streak
-                </div>
-              )}
-            </div>
-            {/* Notification bell icon with status */}
-            {typeof window !== 'undefined' && 'Notification' in window && (
-              <div
+        <div className="bento-stats-grid">
+          {/* Cobalt Blue Highlight Tile */}
+          <Link
+            href="/schedule"
+            prefetch={false}
+            className="bento-tile"
+            style={{
+              background: 'linear-gradient(155deg, #1677FF 0%, #0A4AC2 100%)',
+              color: '#FFFFFF',
+              border: 'none',
+              textDecoration: 'none',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>
+                {isSunday ? 'Weekend' : 'Classes Today'}
+              </span>
+              <span
                 style={{
-                  width: 36, height: 36, borderRadius: 10,
-                  background: Notification.permission === 'granted'
-                    ? '#10B98115' : 'var(--bg-base)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  flexShrink: 0, cursor: 'pointer',
-                  border: '1px solid var(--border)',
-                }}
-                title={Notification.permission === 'granted' ? 'Reminders ON' : 'Reminders OFF'}
-                onClick={() => {
-                  if (Notification.permission !== 'granted') setShowNotifCard(true);
+                  width: 30,
+                  height: 30,
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.16)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                {Notification.permission === 'granted'
-                  ? <Bell size={16} color="#10B981" />
-                  : <BellOff size={16} color="var(--text-tertiary)" />}
+                <CalendarDays size={15} />
+              </span>
+            </div>
+            <div>
+              <div
+                className="font-display"
+                style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1 }}
+              >
+                {isSunday ? 'OFF' : todayClasses.length}
               </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ─── Quick Stats ─── */}
-      <div className="animate-fade-up" style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-        <QuickStat
-          icon={<BookOpen size={16} />}
-          label="Classes"
-          value={isSunday ? '—' : todayClasses.length}
-          color="#7C3AED"
-          sublabel={isSunday ? 'Sunday' : 'today'}
-        />
-        <QuickStat
-          icon={<CheckSquare size={16} />}
-          label="Pending"
-          value={pendingAcademic}
-          color={pendingAcademic > 3 ? '#EF4444' : '#F59E0B'}
-          sublabel="tasks"
-        />
-        <QuickStat
-          icon={<Flame size={16} />}
-          label="Streak"
-          value={maxStreak > 0 ? `${maxStreak}d` : '—'}
-          color="#F59E0B"
-          sublabel="practice"
-        />
-        <QuickStat
-          icon={<TrendingUp size={16} />}
-          label="Exams"
-          value={data.exams.length}
-          color="#10B981"
-          sublabel="tracked"
-        />
-      </div>
-
-      {/* ─── Practice Tasks Stripe ─── */}
-      {todayPractice > 0 && (
-        <Link href="/tasks" style={{ textDecoration: 'none', display: 'block', marginBottom: 16 }}>
-          <div className="animate-fade-up card-glass-premium press-scale" style={{
-            display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px',
-          }}>
-            <div className="sticker sticker-md" style={{ flexShrink: 0 }}>💪</div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                {todayPractice} practice task{todayPractice > 1 ? 's' : ''} pending
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
-                {maxStreak > 0 ? `🔥 ${maxStreak}-day streak — keep it up!` : 'Build your daily habit'}
+              <div style={{ fontSize: 12, opacity: 0.8, marginTop: 6 }}>
+                {isSunday ? 'Next classes on Monday' : `${Math.round(dayProgress)}% of day completed`}
               </div>
             </div>
-            <ChevronRight size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-          </div>
-        </Link>
-      )}
+          </Link>
 
-      {/* ─── Next Class Hero ─── */}
-      <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-        <NextClassCard nextClass={nextClass} currentClass={currentClass} />
-      </div>
-
-      {/* ─── AI Insight ─── */}
-      {(freePeriodMinutes >= 20 || !data.settings.aiApiKey) && (
-        <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-          <AIInsightCard
-            nextClass={nextClass}
-            freePeriodMinutes={freePeriodMinutes}
-            hasApiKey={!!data.settings.aiApiKey}
-          />
-        </div>
-      )}
-
-      {/* ─── Today's Schedule (non-Sunday) ─── */}
-      {!isSunday && (
-        <div style={{ marginBottom: 28 }}>
-          <div className="section-header" style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{
-                width: 3, height: 16, borderRadius: 2,
-                background: 'linear-gradient(180deg, var(--accent), #A855F7)',
-              }} />
-              <span className="section-title">Today&apos;s Schedule</span>
+          {/* Clean Light Surface Tile */}
+          <Link
+            href="/tasks"
+            prefetch={false}
+            className="bento-tile"
+            style={{
+              background: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              textDecoration: 'none',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-tertiary)' }}>
+                Tasks Pending
+              </span>
+              <CheckCircle2 size={17} style={{ color: 'var(--accent)' }} />
             </div>
-            <Link href="/schedule" style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>
-              Full week →
-            </Link>
-          </div>
-          <TodayTimeline classes={todayClasses} currentClass={currentClass} />
-        </div>
-      )}
-
-      {/* ─── Tasks ─── */}
-      <div style={{ marginBottom: 28 }}>
-        <TasksWidget tasks={data.tasks} onComplete={completeTask} />
-      </div>
-
-      {/* ─── Upcoming Exams ─── */}
-      {data.exams.length > 0 && (
-        <div style={{ marginBottom: 32 }}>
-          <div className="section-header" style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{
-                width: 3, height: 16, borderRadius: 2,
-                background: 'linear-gradient(180deg, #EF4444, #F59E0B)',
-              }} />
-              <span className="section-title">Upcoming Exams</span>
+            <div>
+              <div
+                className="font-display"
+                style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1 }}
+              >
+                {pendingAcademic}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 6 }}>
+                {completedToday} completed today
+              </div>
             </div>
-            <Link href="/schedule" style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>
-              View all →
-            </Link>
-          </div>
-          <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {data.exams
-              .filter(e => new Date(e.date) >= new Date())
-              .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-              .slice(0, 3)
-              .map((exam) => {
-                const sub = SUBJECTS[exam.subjectId];
-                const days = Math.ceil((new Date(exam.date).getTime() - Date.now()) / 86400000);
-                const urgent = days <= 3;
-                return (
-                  <div key={exam.id} className="animate-fade-up hover-lift" style={{
-                    display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px',
-                    background: urgent ? '#EF444408' : 'var(--bg-surface)',
-                    border: `1px solid ${urgent ? '#EF444430' : 'var(--border)'}`,
-                    borderRadius: 'var(--radius-md)',
-                  }}>
-                    <div style={{
-                      width: 44, height: 44, borderRadius: 12,
-                      background: (sub?.colorHex ?? '#7C3AED') + '20',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 20, flexShrink: 0,
-                    }}>
-                      {sub?.icon ?? '📝'}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>
-                        {exam.title}
+          </Link>
+
+          {/* Signature Acid-Lime KPI Tile */}
+          <Link
+            href="/tasks"
+            prefetch={false}
+            className="bento-tile"
+            style={{
+              background: 'var(--lime)',
+              color: 'var(--lime-ink)',
+              border: '1px solid rgba(10,14,12,0.08)',
+              textDecoration: 'none',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.78 }}>Practice Streak</span>
+              <Flame size={18} />
+            </div>
+            <div>
+              <div
+                className="font-display"
+                style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1 }}
+              >
+                {maxStreak > 0 ? `${maxStreak}d` : '0d'}
+              </div>
+              <div style={{ fontSize: 12, opacity: 0.76, marginTop: 6 }}>
+                {todayPractice > 0 ? `${todayPractice} practice left` : 'Keep momentum going'}
+              </div>
+            </div>
+          </Link>
+
+          {/* Obsidian Contrast Dark Tile */}
+          <Link
+            href="/calendar"
+            prefetch={false}
+            className="bento-tile"
+            style={{
+              background: 'var(--obsidian)',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.1)',
+              textDecoration: 'none',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.72 }}>Exams</span>
+              <ArrowUpRight size={16} style={{ color: 'var(--lime)' }} />
+            </div>
+            <div>
+              <div
+                className="font-display"
+                style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1 }}
+              >
+                {data.exams.length}
+              </div>
+              <div style={{ fontSize: 12, opacity: 0.65, marginTop: 6 }}>Tracked</div>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* ─── Countdown Banner ─── */}
+      <CountdownBanner />
+
+      {/* ─── Main Multi-Column Workspace Grid (stacks cleanly on phone!) ─── */}
+      <div className="home-main-grid">
+        {/* Left Column: Next Class + Today's Timeline */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+          <NextClassCard nextClass={nextClass} currentClass={currentClass} />
+
+          {!isSunday && (
+            <section>
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <span className="section-title" style={{ fontFamily: 'var(--font-mono)' }}>
+                  Today&apos;s Schedule
+                </span>
+                <Link
+                  href="/schedule"
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: 'var(--accent)',
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 2,
+                  }}
+                >
+                  Full week <ChevronRight size={14} />
+                </Link>
+              </div>
+              <TodayTimeline classes={todayClasses} currentClass={currentClass} />
+            </section>
+          )}
+        </div>
+
+        {/* Right Column: AI Insight + Tasks + Upcoming Exams */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+          {(freePeriodMinutes >= 20 || !data.settings.aiApiKey) && (
+            <AIInsightCard
+              nextClass={nextClass}
+              freePeriodMinutes={freePeriodMinutes}
+              hasApiKey={!!data.settings.aiApiKey}
+            />
+          )}
+
+          <TasksWidget tasks={data.tasks} onComplete={completeTask} />
+
+          {upcomingExams.length > 0 && (
+            <section>
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <span className="section-title" style={{ fontFamily: 'var(--font-mono)' }}>
+                  Upcoming Exams
+                </span>
+                <Link
+                  href="/calendar"
+                  style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', textDecoration: 'none' }}
+                >
+                  Calendar →
+                </Link>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {upcomingExams.map(exam => {
+                  const sub = SUBJECTS[exam.subjectId];
+                  const days = Math.ceil((new Date(exam.date).getTime() - now.getTime()) / 86400000);
+                  const urgent = days <= 3;
+                  return (
+                    <div
+                      key={exam.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: '14px 16px',
+                        background: urgent ? 'rgba(239, 68, 68, 0.08)' : 'var(--bg-surface)',
+                        border: `1px solid ${urgent ? 'rgba(239, 68, 68, 0.28)' : 'var(--border)'}`,
+                        borderRadius: 'var(--radius-md)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: 12,
+                          background: (sub?.colorHex ?? '#0DA352') + '18',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 18,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {sub?.icon ?? '📝'}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                        {sub?.shortName ?? exam.subjectId}
-                        {exam.time ? ` · ${exam.time}` : ''}
-                      </div>
-                      <div style={{ marginTop: 6 }}>
-                        <div style={{ height: 3, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
-                          <div style={{
-                            height: '100%', width: `${exam.preparationPercent}%`,
-                            background: `linear-gradient(90deg, var(--accent), #A855F7)`,
-                            borderRadius: 2, transition: 'width 0.6s ease',
-                          }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {exam.title}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 1 }}>
+                          {sub?.shortName ?? exam.subjectId}
+                          {exam.time ? ` · ${exam.time}` : ''}
                         </div>
                       </div>
+                      <span
+                        className="font-mono-num"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          background: urgent ? '#EF4444' : 'var(--bg-elevated)',
+                          color: urgent ? '#FFFFFF' : 'var(--text-primary)',
+                        }}
+                      >
+                        {days <= 0 ? 'TODAY' : days === 1 ? '1D' : `${days}D`}
+                      </span>
                     </div>
-                    <div style={{
-                      textAlign: 'right', fontSize: 13, fontWeight: 800,
-                      color: urgent ? '#EF4444' : days <= 7 ? '#F59E0B' : 'var(--text-secondary)',
-                      flexShrink: 0,
-                    }}>
-                      {days <= 0 ? 'Today!' : days === 1 ? 'Tomorrow' : `${days}d`}
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
-      )}
-
-      {/* ─── Quick Links ─── */}
-      <div className="animate-fade-up" style={{ marginBottom: 32 }}>
-        <div className="section-header" style={{ marginBottom: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: 3, height: 16, borderRadius: 2, background: 'linear-gradient(180deg, #10B981, #0EA5E9)' }} />
-            <span className="section-title">Quick Access</span>
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          {[
-            { href: '/faculty',    emoji: '👥', label: 'Faculty',    sub: 'Availability', color: '#7C3AED' },
-            { href: '/attendance', emoji: '📊', label: 'Attendance', sub: 'Track classes', color: '#10B981' },
-            { href: '/notes',      emoji: '📒', label: 'Notes',      sub: `${data.notes.length} saved`, color: '#2563EB' },
-            { href: '/focus',      emoji: '⏱️', label: 'Focus',      sub: 'Pomodoro timer', color: '#F59E0B' },
-          ].map(item => (
-            <Link key={item.href} href={item.href} style={{ textDecoration: 'none' }}>
-              <div className="hover-lift press-scale" style={{
-                padding: '16px', background: 'var(--bg-surface)',
-                border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
-                display: 'flex', gap: 12, alignItems: 'center',
-              }}>
-                <div className="sticker sticker-md" style={{ flexShrink: 0, background: item.color + '15', borderRadius: 12, width: 40, height: 40 }}>
-                  {item.emoji}
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{item.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{item.sub}</div>
-                </div>
+                  );
+                })}
               </div>
-            </Link>
-          ))}
+            </section>
+          )}
         </div>
       </div>
-
-      <div style={{ height: 8 }} />
     </div>
   );
 }

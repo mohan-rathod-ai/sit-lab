@@ -21,17 +21,28 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     // Map hex to accent name
     const accentMap: Record<string, string> = {
+      '#0DA352': 'emerald',
+      '#059669': 'green',
       '#7C3AED': 'purple',
       '#2563EB': 'blue',
-      '#059669': 'green',
+      '#1677FF': 'blue',
       '#EA580C': 'orange',
       '#DB2777': 'pink',
     };
-    const accentName = accentMap[accentColor] ?? 'purple';
+    const accentName = accentMap[accentColor] ?? 'emerald';
     root.setAttribute('data-accent', accentName);
 
-    // Set CSS custom property for dynamic colors
+    // Sync hex & rgb custom property for dynamic glow/tint styles
     root.style.setProperty('--accent', accentColor);
+    const hex = accentColor.replace('#', '');
+    if (hex.length === 6) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+      }
+    }
   }, [data.settings, isLoaded]);
 
   // Listen for system theme changes

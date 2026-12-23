@@ -7,11 +7,11 @@ import NotificationManager from '@/components/notifications/NotificationManager'
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-layout">
-      <main style={{ flex: 1, overflowY: 'auto' }}>
+      <BottomNav />
+      <main className="app-main">
         {children}
       </main>
       <NotificationManager />
-      <BottomNav />
       <FloatingAIBot />
       <AlarmOverlay />
       <SleepModeOverlay />

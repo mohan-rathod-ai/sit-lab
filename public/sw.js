@@ -24,6 +24,7 @@ const PRECACHE_PAGES = [
   '/schedule/',
   '/tasks/',
   '/notes/',
+  '/question-papers/',
   '/attendance/',
   '/faculty/',
   '/profile/',

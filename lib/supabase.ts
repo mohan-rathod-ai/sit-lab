@@ -1,8 +1,26 @@
 // ClassFlow AI — Supabase client + full typed Database interface
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://mxrlqdvgcyjfsoccbyga.supabase.co';
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14cmxxZHZnY3lqZnNvY2NieWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MjA1MDAwMDAwMH0.placeholder';
+const RAW_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+const RAW_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+const SUPABASE_URL = RAW_SUPABASE_URL || 'https://mxrlqdvgcyjfsoccbyga.supabase.co';
+const SUPABASE_ANON_KEY = RAW_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14cmxxZHZnY3lqZnNvY2NieWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MjA1MDAwMDAwMH0.placeholder';
+
+export function isSupabaseConfigured(): boolean {
+  const url = RAW_SUPABASE_URL.trim();
+  const key = RAW_SUPABASE_ANON_KEY.trim();
+  if (!url || !key) return false;
+  if (url.includes('your-project-ref') || url.includes('[SUPABASE_')) return false;
+  if (key.includes('placeholder') || key.includes('your-supabase') || key.includes('[SUPABASE_')) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: false }, // USN-based identity, no auth sessions

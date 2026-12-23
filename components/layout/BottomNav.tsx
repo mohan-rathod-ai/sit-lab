@@ -1,179 +1,378 @@
 'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, CalendarDays, CheckSquare, BookOpen, User } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  Home,
+  CalendarDays,
+  CheckSquare,
+  FileText,
+  BookOpen,
+  Users,
+  BarChart3,
+  User,
+  Sun,
+  Moon,
+} from 'lucide-react';
 import { useApp } from '@/lib/app-context';
-import { getDaysUntil, getTodayClasses, getCurrentTimeMinutes, timeToMinutes } from '@/lib/time-utils';
+import {
+  getDaysUntil,
+  getTodayClasses,
+  getCurrentTimeMinutes,
+  timeToMinutes,
+} from '@/lib/time-utils';
 
-const NAV_ITEMS = [
-  { href: '/home',     icon: Home,         label: 'Home'     },
-  { href: '/schedule', icon: CalendarDays,  label: 'Schedule' },
-  { href: '/tasks',    icon: CheckSquare,   label: 'Tasks'    },
-  { href: '/notes',    icon: BookOpen,      label: 'Notes'    },
-  { href: '/profile',  icon: User,          label: 'Profile'  },
+const DESKTOP_NAV = [
+  { href: '/home', label: 'Home', icon: Home },
+  { href: '/schedule', label: 'Schedule', icon: CalendarDays },
+  { href: '/tasks', label: 'Tasks', icon: CheckSquare },
+  { href: '/question-papers', label: 'Papers', icon: FileText },
+  { href: '/notes', label: 'Notes', icon: BookOpen },
+  { href: '/faculty', label: 'Faculty', icon: Users },
+  { href: '/attendance', label: 'Attendance', icon: BarChart3 },
+];
+
+const MOBILE_NAV = [
+  { href: '/home', icon: Home, label: 'Home' },
+  { href: '/schedule', icon: CalendarDays, label: 'Schedule' },
+  { href: '/tasks', icon: CheckSquare, label: 'Tasks' },
+  { href: '/question-papers', icon: FileText, label: 'Papers' },
+  { href: '/notes', icon: BookOpen, label: 'Notes' },
+  { href: '/profile', icon: User, label: 'Profile' },
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
-  const { data } = useApp();
+  const { data, updateSettings } = useApp();
 
-  // Count overdue tasks for badge
   const overdueBadge = data.tasks.filter(t => {
     if (t.status !== 'pending' || !t.dueDate) return false;
     return getDaysUntil(new Date(t.dueDate + 'T00:00:00')) < 0;
   }).length;
 
-  // Class starting soon badge for Schedule tab (within 30 min, non-Sunday)
   const nowMin = getCurrentTimeMinutes();
   const todayDay = new Date().getDay();
-  const classAlertBadge = todayDay !== 0 && getTodayClasses(data.timetable).some(cls => {
-    const start = timeToMinutes(cls.startTime);
-    return start > nowMin && start - nowMin <= 30;
-  });
+  const classAlertBadge =
+    todayDay !== 0 &&
+    getTodayClasses(data.timetable).some(cls => {
+      const start = timeToMinutes(cls.startTime);
+      return start > nowMin && start - nowMin <= 30;
+    });
+
+  const [resolvedDark, setResolvedDark] = useState(false);
+
+  useEffect(() => {
+    const sync = () => {
+      const themeAttr = document.documentElement.getAttribute('data-theme');
+      setResolvedDark(themeAttr === 'dark' || themeAttr === 'amoled');
+    };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, [data.settings.theme]);
+
+  const toggleTheme = () => {
+    updateSettings({ theme: resolvedDark ? 'light' : 'dark' });
+  };
+
+  const firstName = data.settings.name?.split(' ')[0] || 'Student';
+  const initial = firstName.charAt(0).toUpperCase();
 
   return (
-    <nav
-      aria-label="Main navigation"
-      style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 50,
-        background: 'var(--bg-overlay)',
-        backdropFilter: 'blur(28px) saturate(200%)',
-        WebkitBackdropFilter: 'blur(28px) saturate(200%)',
-        borderTop: '1px solid var(--border)',
-        height: 'var(--nav-height)',
-        display: 'flex',
-        alignItems: 'stretch',
-        padding: '0 8px',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-      } as React.CSSProperties}
-    >
-      {/* Top accent line */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: 1,
-        background: 'linear-gradient(90deg, transparent, var(--accent), transparent)',
-        opacity: 0.4,
-      }} />
-
-      {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
-        const active = pathname === href || (href !== '/home' && pathname.startsWith(href + '/'));
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-label={label}
-            prefetch={false}
+    <>
+      {/* ─── Desktop Floating Top Pill Navbar (>= 1024px) ─── */}
+      <header className="desktop-topbar" role="banner">
+        {/* Brand mark */}
+        <Link
+          href="/home"
+          prefetch={false}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 9,
+            textDecoration: 'none',
+            flexShrink: 0,
+          }}
+        >
+          <span
             style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
+              width: 30,
+              height: 30,
+              borderRadius: 10,
+              background: 'var(--obsidian)',
+              color: 'var(--lime)',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '3px',
-              textDecoration: 'none',
-              color: active ? 'var(--accent)' : 'var(--text-tertiary)',
-              transition: 'color 0.25s ease, transform 0.3s cubic-bezier(0.34,1.56,0.64,1)',
-              transform: active ? 'translateY(-3px)' : 'none',
-              padding: '4px 0',
-              position: 'relative',
+              fontFamily: 'var(--font-condensed)',
+              fontWeight: 800,
+              fontSize: 16,
+              letterSpacing: '-0.02em',
+              border: '1px solid rgba(200,255,62,0.35)',
             }}
           >
-            {/* Active glow indicator pill at top */}
-            {active && (
-              <div style={{
-                position: 'absolute',
-                top: 0,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: 32,
-                height: 3,
-                borderRadius: '0 0 6px 6px',
-                background: 'var(--accent)',
-                boxShadow: '0 2px 8px rgba(var(--accent-rgb), 0.5)',
-              }} />
-            )}
+            CF
+          </span>
+          <span
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: 15,
+              letterSpacing: '-0.03em',
+              color: 'var(--text-primary)',
+            }}
+          >
+            ClassFlow
+          </span>
+        </Link>
 
-            {/* Icon container with active background */}
-            <div style={{
-              width: 44,
-              height: 32,
-              borderRadius: 12,
-              background: active ? 'rgba(var(--accent-rgb), 0.15)' : 'transparent',
-              display: 'flex',
+        {/* Centered Pill Navigation */}
+        <nav
+          aria-label="Primary navigation"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+          }}
+        >
+          {DESKTOP_NAV.map(({ href, label }) => {
+            const active =
+              pathname === href || (href !== '/home' && pathname.startsWith(href + '/'));
+            return (
+              <Link
+                key={href}
+                href={href}
+                prefetch={false}
+                style={{
+                  position: 'relative',
+                  padding: '8px 13px',
+                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 550,
+                  color: active ? 'var(--lime-ink)' : 'var(--text-secondary)',
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  whiteSpace: 'nowrap',
+                  transition: 'color 0.18s ease',
+                }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="desktop-nav-active"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 999,
+                      background: 'var(--lime)',
+                      zIndex: 0,
+                      boxShadow: '0 4px 14px rgba(200, 255, 62, 0.35)',
+                    }}
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+                {href === '/tasks' && overdueBadge > 0 && (
+                  <span
+                    style={{
+                      position: 'relative',
+                      zIndex: 1,
+                      minWidth: 16,
+                      height: 16,
+                      padding: '0 4px',
+                      borderRadius: 999,
+                      background: '#EF4444',
+                      color: '#fff',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {overdueBadge > 9 ? '9+' : overdueBadge}
+                  </span>
+                )}
+                {href === '/schedule' && classAlertBadge && (
+                  <span
+                    style={{
+                      position: 'relative',
+                      zIndex: 1,
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      background: '#F59E0B',
+                    }}
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={resolvedDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={resolvedDark ? 'Light mode' : 'Dark mode'}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
+              color: 'var(--text-primary)',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              transition: 'background 0.25s ease',
-              position: 'relative',
-            }}>
-              {/* Pulse ring for active tab */}
-              {active && (
-                <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  borderRadius: 12,
-                  border: '1.5px solid rgba(var(--accent-rgb), 0.3)',
-                  animation: 'pulse-glow 2.5s ease-in-out infinite',
-                }} />
-              )}
-              <Icon
-                size={20}
-                strokeWidth={active ? 2.5 : 1.8}
-                style={{ filter: active ? 'drop-shadow(0 0 4px rgba(var(--accent-rgb),0.5))' : 'none' }}
-              />
-              {/* Overdue badge on Tasks */}
-              {href === '/tasks' && overdueBadge > 0 && (
-                <div style={{
-                  position: 'absolute',
-                  top: -2, right: -2,
-                  width: overdueBadge > 9 ? 18 : 14,
-                  height: 14,
-                  borderRadius: 7,
-                  background: '#EF4444',
-                  color: '#fff',
-                  fontSize: 8,
-                  fontWeight: 900,
+              cursor: 'pointer',
+              transition: 'transform 0.2s ease',
+            }}
+          >
+            {resolvedDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+
+          <Link
+            href="/profile"
+            prefetch={false}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '4px 12px 4px 4px',
+              borderRadius: 999,
+              background: 'var(--obsidian)',
+              color: '#FFFFFF',
+              textDecoration: 'none',
+              fontSize: 12,
+              fontWeight: 650,
+              border: '1px solid rgba(255,255,255,0.12)',
+            }}
+          >
+            <span
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: '50%',
+                background: 'var(--lime)',
+                color: 'var(--lime-ink)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: 12,
+              }}
+            >
+              {initial}
+            </span>
+            <span>{firstName}</span>
+          </Link>
+        </div>
+      </header>
+
+      {/* ─── Mobile / Tablet Floating Capsule Dock (< 1024px) ─── */}
+      <div className="mobile-dock-wrap">
+        <nav className="mobile-dock" aria-label="Main navigation">
+          {MOBILE_NAV.map(({ href, icon: Icon, label }) => {
+            const active =
+              pathname === href || (href !== '/home' && pathname.startsWith(href + '/'));
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                prefetch={false}
+                style={{
+                  position: 'relative',
+                  flex: 1,
+                  height: '100%',
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  border: '1.5px solid var(--bg-base)',
-                  lineHeight: 1,
-                }}>
-                  {overdueBadge > 9 ? '9+' : overdueBadge}
-                </div>
-              )}
-              {/* Class soon pulse dot on Schedule tab */}
-              {href === '/schedule' && classAlertBadge && (
-                <div style={{
-                  position: 'absolute', top: -2, right: -2,
-                  width: 10, height: 10, borderRadius: '50%',
-                  background: '#F59E0B',
-                  border: '1.5px solid var(--bg-base)',
-                  animation: 'pulse-glow 1.5s ease-in-out infinite',
-                  boxShadow: '0 0 6px rgba(245,158,11,0.7)',
-                }} />
-              )}
-            </div>
-
-            <span style={{
-              fontSize: '9px',
-              fontWeight: active ? 800 : 500,
-              letterSpacing: '0.01em',
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-              transition: 'font-weight 0.2s ease',
-            }}>
-              {label}
-            </span>
-          </Link>
-        );
-      })}
-    </nav>
+                  gap: 2,
+                  borderRadius: 999,
+                  textDecoration: 'none',
+                  color: active ? 'var(--lime-ink)' : 'rgba(240, 245, 242, 0.65)',
+                  transition: 'color 0.2s ease',
+                }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-dock-active"
+                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                    style={{
+                      position: 'absolute',
+                      inset: 2,
+                      borderRadius: 999,
+                      background: 'var(--lime)',
+                      zIndex: 0,
+                      boxShadow: '0 4px 16px rgba(200, 255, 62, 0.35)',
+                    }}
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1, display: 'flex' }}>
+                  <Icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+                  {href === '/tasks' && overdueBadge > 0 && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -7,
+                        minWidth: 14,
+                        height: 14,
+                        padding: '0 3px',
+                        borderRadius: 999,
+                        background: '#EF4444',
+                        color: '#fff',
+                        fontSize: 8,
+                        fontWeight: 800,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {overdueBadge > 9 ? '9+' : overdueBadge}
+                    </span>
+                  )}
+                  {href === '/schedule' && classAlertBadge && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: -2,
+                        right: -4,
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        background: '#F59E0B',
+                      }}
+                    />
+                  )}
+                </span>
+                <span
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    fontSize: 9,
+                    fontWeight: active ? 800 : 500,
+                    letterSpacing: '0.01em',
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {label}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </>
   );
 }

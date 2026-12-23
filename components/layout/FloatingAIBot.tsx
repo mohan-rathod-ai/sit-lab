@@ -283,6 +283,7 @@ export function FloatingAIBot() {
     <>
       {/* ── Floating Button ── */}
       <div
+        className="floating-ai-btn"
         style={{
           position: 'fixed',
           bottom: 'calc(var(--nav-height) + 16px)',

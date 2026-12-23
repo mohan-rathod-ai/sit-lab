@@ -186,7 +186,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   aiModel: 'meta-llama/llama-3.2-3b-instruct:free',
   aiEndpoint: 'https://openrouter.ai/api/v1',
   theme: 'system',
-  accentColor: '#7C3AED',
+  accentColor: '#0DA352',
   animationsEnabled: true,
   onboardingCompleted: false,
   targetAttendance: 75,

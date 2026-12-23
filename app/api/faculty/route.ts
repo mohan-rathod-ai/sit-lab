@@ -3,16 +3,12 @@ import { NextResponse } from 'next/server';
 import { FACULTY_PROFILES, SUBJECT_RECORDS } from '@/lib/faculty-data';
 import { getCurrentFacultyStatus } from '@/lib/faculty-engine';
 
-export const dynamic = 'force-static';
-
 export async function GET(req: Request) {
   let search = '';
-  if (process.env.NODE_ENV !== 'production') {
-    try {
-      const { searchParams } = new URL(req.url);
-      search = searchParams.get('search')?.toLowerCase().trim() || '';
-    } catch (e) {}
-  }
+  try {
+    const { searchParams } = new URL(req.url);
+    search = searchParams.get('search')?.toLowerCase().trim() || '';
+  } catch { /* ignore */ }
 
   let faculty = FACULTY_PROFILES;
   if (search) {

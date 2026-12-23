@@ -3,8 +3,6 @@ import { NextResponse } from 'next/server';
 import { FACULTY_PROFILES } from '@/lib/faculty-data';
 import { getCurrentFacultyStatus } from '@/lib/faculty-engine';
 
-export const dynamic = 'force-static';
-
 export async function GET() {
   const results = FACULTY_PROFILES.flatMap(f => {
     try {

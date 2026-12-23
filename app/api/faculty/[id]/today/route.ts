@@ -1,15 +1,7 @@
 // GET /api/faculty/[id]/today
 import { NextResponse } from 'next/server';
 import { getCurrentFacultyStatus } from '@/lib/faculty-engine';
-import { FACULTY_BY_ID, FACULTY_PROFILES } from '@/lib/faculty-data';
-
-export const dynamic = 'force-static';
-
-export async function generateStaticParams() {
-  return FACULTY_PROFILES.map((faculty) => ({
-    id: faculty.id,
-  }));
-}
+import { FACULTY_BY_ID } from '@/lib/faculty-data';
 
 export async function GET(
   _req: Request,

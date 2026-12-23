@@ -1,11 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Static export for Capacitor APK
-  output: 'export',
-  trailingSlash: true,
-
-  // Required for static export (no image optimization server)
+  // Native Next.js deployment on Vercel (supports dynamic server-side API routes)
   images: {
     unoptimized: true,
   },

@@ -1017,7 +1017,21 @@ export function setBookmarkedPaperIds(ids: string[]): void {
   }
 }
 
+export function isMixedContentUrl(url: string | null | undefined): boolean {
+  if (typeof window === 'undefined') return false;
+  if (!isSafeHttpUrl(url)) return false;
+  try {
+    return window.location.protocol === 'https:' && new URL(url).protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export function getPaperShareUrl(paper: QuestionPaper): string {
+  // Prefer direct PDF URL when available; fall back to app record deep-link only when pdf_url is NULL
+  if (paper.hasPdf && paper.pdfUrl) {
+    return paper.pdfUrl;
+  }
   if (typeof window === 'undefined') return '';
   const url = new URL(window.location.href);
   url.search = '';

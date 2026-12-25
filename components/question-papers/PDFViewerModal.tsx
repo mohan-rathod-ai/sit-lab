@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -11,11 +12,16 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  Share2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { isSafeHttpUrl, type QuestionPaper } from '@/lib/question-papers';
+import {
+  isMixedContentUrl,
+  isSafeHttpUrl,
+  type QuestionPaper,
+} from '@/lib/question-papers';
 
 interface PDFViewerModalProps {
   paper: QuestionPaper | null;
@@ -26,6 +32,33 @@ const MIN_SCALE = 0.6;
 const MAX_SCALE = 3.0;
 const SCALE_STEP = 0.25;
 
+type ErrorReason = 'mixed_content' | 'auth' | 'not_found' | 'cors_or_network' | null;
+
+function describeLoadFailure(err: unknown): { reason: ErrorReason; message: string } {
+  const raw = err as { status?: number; message?: string; name?: string };
+  const msg = (raw?.message ?? String(err ?? '')).toLowerCase();
+
+  if (raw?.status === 401 || raw?.status === 403 || msg.includes('401') || msg.includes('403')) {
+    return {
+      reason: 'auth',
+      message:
+        'This PDF requires library authentication or is restricted. Open the original PDF in a new tab to sign in and view or download it.',
+    };
+  }
+  if (raw?.status === 404 || msg.includes('404') || msg.includes('missing')) {
+    return {
+      reason: 'not_found',
+      message:
+        'This PDF could not be found at the provided link (404). It may have been moved or removed by the library server.',
+    };
+  }
+  return {
+    reason: 'cors_or_network',
+    message:
+      'Embedded preview is blocked by the library server (CORS, embedding headers, or network restriction). Open the original PDF in a new tab to view or download it directly.',
+  };
+}
+
 export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -33,10 +66,11 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
   const [scale, setScale] = useState(1.1);
   const [isLoading, setIsLoading] = useState(false);
   const [isRendering, setIsRendering] = useState(false);
+  const [errorReason, setErrorReason] = useState<ErrorReason>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -52,6 +86,7 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const validPdfUrl = paper?.pdfUrl && isSafeHttpUrl(paper.pdfUrl) ? paper.pdfUrl : null;
+  const mixedContent = Boolean(validPdfUrl && isMixedContentUrl(validPdfUrl));
 
   // Render a single page onto canvas
   const renderPage = useCallback(async (pageNum: number, scaleVal: number) => {
@@ -59,7 +94,6 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
     const canvas = canvasRef.current;
     if (!doc || !canvas) return;
 
-    // Cancel any in-flight render task
     if (renderTaskRef.current) {
       try {
         renderTaskRef.current.cancel();
@@ -111,17 +145,30 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
     pdfDocRef.current = null;
 
     const load = async () => {
-      setIsLoading(true);
-      setErrorMsg(null);
       setUseIframeFallback(false);
       setNumPages(0);
       setCurrentPage(1);
       setPageInput('1');
+
+      // Detect HTTP PDF inside HTTPS site immediately (browsers block both XHR and iframe)
+      if (isMixedContentUrl(validPdfUrl)) {
+        setIsLoading(false);
+        setErrorReason('mixed_content');
+        setErrorMsg(
+          'Your browser blocks embedding HTTP PDF links inside an HTTPS page for security (mixed-content restriction). Use "Open Original PDF in New Tab" or "Download PDF" to access the file directly.'
+        );
+        return;
+      }
+
+      setIsLoading(true);
+      setErrorReason(null);
+      setErrorMsg(null);
+
       try {
         const pdfjsLib = await import('pdfjs-dist');
-        // Use local worker copied from installed pdfjs-dist version
         pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
+        // Never send cross-origin credentials; respect library access controls
         loadingTask = pdfjsLib.getDocument({
           url: validPdfUrl,
           withCredentials: false,
@@ -134,7 +181,6 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
         pdfDocRef.current = doc;
         setNumPages(doc.numPages);
 
-        // Compute fit-to-width initial scale based on container width
         const firstPage = await doc.getPage(1);
         const naturalViewport = firstPage.getViewport({ scale: 1 });
         const containerWidth = (viewportRef.current?.clientWidth ?? window.innerWidth) - 32;
@@ -148,10 +194,10 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
       } catch (err) {
         if (cancelled) return;
         console.error('[PDFViewer] Load failed:', err);
+        const failure = describeLoadFailure(err);
         setIsLoading(false);
-        setErrorMsg(
-          'This PDF could not be loaded inside the in-app viewer. The library server may block cross-origin embedding or require authentication.'
-        );
+        setErrorReason(failure.reason);
+        setErrorMsg(failure.message);
       }
     };
 
@@ -295,25 +341,25 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
     }
   };
 
-  const handleDownload = async () => {
-    if (!validPdfUrl || !paper || downloading) return;
-    setDownloading(true);
+  const handleShareLink = async () => {
+    if (!validPdfUrl || !paper) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: paper.subjectName,
+          url: validPdfUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+      }
+    }
     try {
-      const res = await fetch(validPdfUrl, { mode: 'cors' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = paper.filename || `${paper.subjectCode || 'question-paper'}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 3000);
+      await navigator.clipboard.writeText(validPdfUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.open(validPdfUrl, '_blank', 'noopener,noreferrer');
-    } finally {
-      setDownloading(false);
+      // ignore clipboard errors
     }
   };
 
@@ -326,6 +372,15 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
   };
 
   if (!paper || !validPdfUrl) return null;
+
+  const errorHeading =
+    errorReason === 'mixed_content'
+      ? 'HTTP PDF requires a new tab'
+      : errorReason === 'auth'
+        ? 'Authentication required'
+        : errorReason === 'not_found'
+          ? 'PDF unavailable (404)'
+          : 'Embedded preview unavailable';
 
   return (
     <div
@@ -375,28 +430,38 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={handleShareLink}
+            className="qp-icon-btn"
+            aria-label="Share PDF link"
+            title="Share PDF link"
+            style={{ color: copied ? '#059669' : 'var(--text-secondary)' }}
+          >
+            {copied ? <Check size={16} /> : <Share2 size={16} />}
+          </button>
           <a
             href={validPdfUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="qp-icon-btn"
-            aria-label="Open PDF in external browser"
-            title="Open in external browser"
+            aria-label="Open original PDF in new tab"
+            title="Open original PDF in new tab"
             style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}
           >
             <ExternalLink size={16} />
           </a>
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={downloading}
+          <a
+            href={validPdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
             className="qp-icon-btn"
             aria-label="Download original PDF"
             title="Download PDF"
-            style={{ color: 'var(--text-secondary)' }}
+            style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}
           >
-            {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-          </button>
+            <Download size={16} />
+          </a>
           <button
             type="button"
             onClick={toggleFullscreen}
@@ -433,7 +498,7 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: isLoading || errorMsg ? 'center' : 'flex-start',
+          justifyContent: isLoading || (errorMsg && !useIframeFallback) ? 'center' : 'flex-start',
           padding: useIframeFallback ? 0 : 16,
           position: 'relative',
           touchAction: scale > 1.25 ? 'pan-x pan-y pinch-zoom' : 'pan-y',
@@ -449,7 +514,7 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
         {!isLoading && errorMsg && !useIframeFallback && (
           <div
             style={{
-              maxWidth: 440,
+              maxWidth: 460,
               background: 'var(--bg-surface)',
               border: '1px solid var(--border-strong)',
               borderRadius: 'var(--radius-lg)',
@@ -475,8 +540,8 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
             >
               <AlertTriangle size={22} />
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-              Preview unavailable in canvas viewer
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {errorHeading}
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{errorMsg}</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
@@ -488,42 +553,81 @@ export function PDFViewerModal({ paper, onClose }: PDFViewerModalProps) {
                 style={{ textDecoration: 'none', boxShadow: 'none' }}
               >
                 <ExternalLink size={14} />
-                Open in Browser
+                Open Original PDF in New Tab
               </a>
-              <button
-                type="button"
+              <a
+                href={validPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btn-ghost"
-                onClick={() => setUseIframeFallback(true)}
+                style={{ textDecoration: 'none' }}
               >
-                Try Embedded View
-              </button>
-              {paper.recordUrl && (
-                <a
-                  href={paper.recordUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Download size={14} />
+                Download PDF
+              </a>
+              {!mixedContent && (
+                <button
+                  type="button"
                   className="btn-ghost"
-                  style={{ textDecoration: 'none' }}
+                  onClick={() => setUseIframeFallback(true)}
                 >
-                  Open Library Record
-                </a>
+                  Try Embedded View
+                </button>
               )}
+              <button type="button" className="btn-ghost" onClick={handleShareLink}>
+                {copied ? <Check size={14} /> : <Share2 size={14} />}
+                <span>{copied ? 'Copied' : 'Share PDF Link'}</span>
+              </button>
             </div>
           </div>
         )}
 
-        {useIframeFallback && (
-          <iframe
-            src={validPdfUrl}
-            title={paper.subjectName}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              background: '#fff',
-            }}
-            referrerPolicy="no-referrer"
-          />
+        {useIframeFallback && !mixedContent && (
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
+            <div
+              style={{
+                padding: '8px 14px',
+                background: 'var(--bg-elevated)',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+                fontSize: 12,
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span>If the preview appears blank, open the original PDF directly.</span>
+              <a
+                href={validPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  color: 'var(--accent)',
+                  fontWeight: 650,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <ExternalLink size={13} />
+                Open in New Tab
+              </a>
+            </div>
+            <iframe
+              src={validPdfUrl}
+              title={paper.subjectName}
+              style={{
+                flex: 1,
+                width: '100%',
+                border: 'none',
+                background: '#fff',
+              }}
+              referrerPolicy="no-referrer"
+            />
+          </div>
         )}
 
         {!isLoading && !errorMsg && !useIframeFallback && (

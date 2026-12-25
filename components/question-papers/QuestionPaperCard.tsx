@@ -16,6 +16,7 @@ import {
   formatSemesterLabel,
   getDepartmentVisualMeta,
   getPaperShareUrl,
+  isMixedContentUrl,
   type QuestionPaper,
 } from '@/lib/question-papers';
 
@@ -37,12 +38,16 @@ export function QuestionPaperCard({
   index = 0,
 }: QuestionPaperCardProps) {
   const [copied, setCopied] = useState(false);
-  const [downloading, setDownloading] = useState(false);
 
   const deptMeta = getDepartmentVisualMeta(paper.department);
+  const isHttpOnHttps = paper.hasPdf && isMixedContentUrl(paper.pdfUrl);
 
   const handleShare = async () => {
     const shareUrl = getPaperShareUrl(paper);
+    if (!shareUrl) {
+      onNotify?.('Link unavailable');
+      return;
+    }
     const shareText = [
       paper.subjectName,
       paper.subjectCode ? `(${paper.subjectCode})` : null,
@@ -61,7 +66,6 @@ export function QuestionPaperCard({
         });
         return;
       } catch (err) {
-        // Ignore user cancel
         if ((err as { name?: string })?.name === 'AbortError') return;
       }
     }
@@ -69,34 +73,10 @@ export function QuestionPaperCard({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      onNotify?.('Link copied to clipboard');
+      onNotify?.(paper.hasPdf ? 'PDF link copied to clipboard' : 'Link copied to clipboard');
       setTimeout(() => setCopied(false), 2000);
     } catch {
       onNotify?.('Could not copy link');
-    }
-  };
-
-  const handleDownload = async () => {
-    if (!paper.pdfUrl || downloading) return;
-    setDownloading(true);
-    try {
-      const response = await fetch(paper.pdfUrl, { mode: 'cors' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = paper.filename || `${paper.subjectCode || 'question-paper'}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 3000);
-    } catch {
-      // Cross-origin or auth-gated PDF: fall back to opening original URL in browser
-      window.open(paper.pdfUrl, '_blank', 'noopener,noreferrer');
-      onNotify?.('Opened PDF in browser for download');
-    } finally {
-      setDownloading(false);
     }
   };
 
@@ -107,7 +87,7 @@ export function QuestionPaperCard({
       transition={{ duration: 0.2, delay: Math.min(index * 0.02, 0.2) }}
       className="qp-paper-card"
     >
-      {/* Top Row: Subject Title & Bookmark/Share quick actions */}
+      {/* Top Row: Subject Title & Bookmark quick toggle */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h3
@@ -131,7 +111,7 @@ export function QuestionPaperCard({
                 borderRadius: 6,
                 fontSize: 11,
                 fontWeight: 650,
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                fontFamily: 'var(--font-mono)',
                 background: 'var(--bg-elevated)',
                 color: 'var(--text-secondary)',
                 border: '1px solid var(--border)',
@@ -142,34 +122,21 @@ export function QuestionPaperCard({
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={() => onToggleBookmark(paper.id)}
-            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark paper'}
-            aria-pressed={isBookmarked}
-            className="qp-icon-btn"
-            style={{
-              color: isBookmarked ? 'var(--accent)' : 'var(--text-tertiary)',
-              background: isBookmarked ? 'rgba(var(--accent-rgb), 0.1)' : 'transparent',
-              borderColor: isBookmarked ? 'rgba(var(--accent-rgb), 0.28)' : 'var(--border)',
-            }}
-          >
-            <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
-          </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="Share question paper"
-            className="qp-icon-btn"
-            style={{
-              color: copied ? '#059669' : 'var(--text-tertiary)',
-              borderColor: copied ? 'rgba(5, 150, 105, 0.35)' : 'var(--border)',
-            }}
-          >
-            {copied ? <Check size={15} /> : <Share2 size={15} />}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onToggleBookmark(paper.id)}
+          aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark paper'}
+          aria-pressed={isBookmarked}
+          className="qp-icon-btn"
+          style={{
+            flexShrink: 0,
+            color: isBookmarked ? 'var(--accent)' : 'var(--text-tertiary)',
+            background: isBookmarked ? 'rgba(var(--accent-rgb), 0.1)' : 'transparent',
+            borderColor: isBookmarked ? 'rgba(var(--accent-rgb), 0.28)' : 'var(--border)',
+          }}
+        >
+          <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
+        </button>
       </div>
 
       {/* Metadata Badges */}
@@ -232,6 +199,26 @@ export function QuestionPaperCard({
           <Calendar size={11} />
           {paper.examDateLabel}
         </span>
+
+        {isHttpOnHttps && (
+          <span
+            title="External HTTP PDF link — opens in a new tab if browser blocks embedding"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '3px 8px',
+              borderRadius: 999,
+              fontSize: 10,
+              fontWeight: 650,
+              fontFamily: 'var(--font-mono)',
+              background: 'rgba(245, 158, 11, 0.12)',
+              color: '#B45309',
+              border: '1px solid rgba(245, 158, 11, 0.28)',
+            }}
+          >
+            HTTP
+          </span>
+        )}
       </div>
 
       {/* Filename */}
@@ -244,7 +231,7 @@ export function QuestionPaperCard({
             gap: 6,
             fontSize: 11,
             color: 'var(--text-tertiary)',
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            fontFamily: 'var(--font-mono)',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -255,49 +242,77 @@ export function QuestionPaperCard({
         </div>
       )}
 
-      {/* Action Bar */}
+      {/* Action Bar: Direct pdf_url actions (never fall back to record_url when pdf_url exists) */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 8,
           marginTop: 'auto',
-          paddingTop: 6,
+          paddingTop: 10,
           borderTop: '1px solid var(--border)',
           flexWrap: 'wrap',
         }}
       >
-        {paper.hasPdf ? (
+        {paper.hasPdf && paper.pdfUrl ? (
           <>
             <button
               type="button"
               onClick={() => onViewPdf(paper)}
               className="btn-primary"
               style={{
-                flex: 1,
+                flex: '1 1 110px',
                 justifyContent: 'center',
-                padding: '9px 14px',
-                fontSize: 13,
+                padding: '9px 12px',
+                fontSize: 12.5,
                 boxShadow: 'none',
+                whiteSpace: 'nowrap',
               }}
             >
               <Eye size={14} />
               <span>View PDF</span>
             </button>
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={downloading}
+
+            <a
+              href={paper.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="btn-ghost"
-              aria-label="Download PDF"
+              aria-label={`Download PDF: ${paper.subjectName}`}
+              title="Open original PDF download URL"
               style={{
-                padding: '9px 13px',
-                fontSize: 13,
+                flex: '1 1 118px',
+                justifyContent: 'center',
+                padding: '9px 12px',
+                fontSize: 12.5,
                 fontWeight: 600,
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
               }}
             >
               <Download size={14} />
-              <span>{downloading ? 'Saving...' : 'Download'}</span>
+              <span>Download PDF</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleShare}
+              className="btn-ghost"
+              aria-label="Share PDF Link"
+              title="Share direct PDF link"
+              style={{
+                width: '100%',
+                justifyContent: 'center',
+                padding: '8px 12px',
+                fontSize: 12,
+                fontWeight: 600,
+                color: copied ? '#059669' : 'var(--text-secondary)',
+                borderColor: copied ? 'rgba(5, 150, 105, 0.35)' : 'var(--border)',
+                background: copied ? 'rgba(5, 150, 105, 0.08)' : 'transparent',
+              }}
+            >
+              {copied ? <Check size={13} /> : <Share2 size={13} />}
+              <span>{copied ? 'PDF Link Copied' : 'Share PDF Link'}</span>
             </button>
           </>
         ) : (
@@ -320,26 +335,40 @@ export function QuestionPaperCard({
             >
               PDF not yet available.
             </span>
-            {paper.recordUrl && (
-              <a
-                href={paper.recordUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-ghost"
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {paper.recordUrl && (
+                <a
+                  href={paper.recordUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ghost"
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    color: 'var(--accent)',
+                    borderColor: 'rgba(var(--accent-rgb), 0.3)',
+                    background: 'rgba(var(--accent-rgb), 0.06)',
+                  }}
+                >
+                  <ExternalLink size={13} />
+                  <span>Open Library Record</span>
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Share paper link"
+                className="qp-icon-btn"
                 style={{
-                  padding: '7px 12px',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  color: 'var(--accent)',
-                  borderColor: 'rgba(var(--accent-rgb), 0.3)',
-                  background: 'rgba(var(--accent-rgb), 0.06)',
+                  color: copied ? '#059669' : 'var(--text-tertiary)',
+                  borderColor: copied ? 'rgba(5, 150, 105, 0.35)' : 'var(--border)',
                 }}
               >
-                <ExternalLink size={13} />
-                <span>Open Library Record</span>
-              </a>
-            )}
+                {copied ? <Check size={14} /> : <Share2 size={14} />}
+              </button>
+            </div>
           </div>
         )}
       </div>

@@ -1,26 +1,48 @@
 // ClassFlow AI — Supabase client + full typed Database interface
 import { createClient } from '@supabase/supabase-js';
 
-const RAW_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-const RAW_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+function cleanEnvValue(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw.trim().replace(/^['"]|['"]$/g, '').trim();
+}
 
-const SUPABASE_URL = RAW_SUPABASE_URL || 'https://mxrlqdvgcyjfsoccbyga.supabase.co';
-const SUPABASE_ANON_KEY = RAW_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14cmxxZHZnY3lqZnNvY2NieWdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MjA1MDAwMDAwMH0.placeholder';
+const RAW_SUPABASE_URL = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const RAW_SUPABASE_ANON_KEY = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
-export function isSupabaseConfigured(): boolean {
-  const url = RAW_SUPABASE_URL.trim();
-  const key = RAW_SUPABASE_ANON_KEY.trim();
-  if (!url || !key) return false;
-  if (url.includes('your-project-ref') || url.includes('[SUPABASE_')) return false;
-  if (key.includes('placeholder') || key.includes('your-supabase') || key.includes('[SUPABASE_')) return false;
+function isValidHttpUrl(value: string): boolean {
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
-  return true;
 }
+
+export function isSupabaseConfigured(): boolean {
+  if (!RAW_SUPABASE_URL || !RAW_SUPABASE_ANON_KEY) return false;
+  if (
+    RAW_SUPABASE_URL.includes('your-project-ref') ||
+    RAW_SUPABASE_URL.includes('[SUPABASE_') ||
+    RAW_SUPABASE_URL === 'https://mxrlqdvgcyjfsoccbyga.supabase.co'
+  ) {
+    return false;
+  }
+  if (
+    RAW_SUPABASE_ANON_KEY.includes('placeholder') ||
+    RAW_SUPABASE_ANON_KEY.includes('your-supabase') ||
+    RAW_SUPABASE_ANON_KEY.includes('[SUPABASE_')
+  ) {
+    return false;
+  }
+  return isValidHttpUrl(RAW_SUPABASE_URL);
+}
+
+// Safe inert fallback keeps createClient from crashing the app during build/preview
+// when env vars are missing; queries are guarded by isSupabaseConfigured().
+const SUPABASE_URL = isValidHttpUrl(RAW_SUPABASE_URL)
+  ? RAW_SUPABASE_URL
+  : 'https://unconfigured.invalid';
+const SUPABASE_ANON_KEY = RAW_SUPABASE_ANON_KEY || 'unconfigured-anon-key';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: false }, // USN-based identity, no auth sessions

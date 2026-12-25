@@ -1,38 +1,34 @@
 /**
- * ClassFlow AI — Service Worker v3
+ * ClassFlow AI — Service Worker v4
  *
- * Strategies:
- *  - _next/static/*  → Cache-First (immutable hashed assets)
- *  - /_next/image/*  → Cache-First
- *  - HTML pages      → Stale-While-Revalidate → offline shell fallback
- *  - API calls       → Network-only (Supabase, OpenRouter)
- *  - Fonts/Images    → Cache-First with 7-day TTL
- *
- * Background Sync:
- *  - Queues failed Supabase mutations and replays when reconnected.
+ * Fixes:
+ *  - Prevents net::ERR_FAILED caused by returning redirected responses
+ *    (e.g. "/" -> "/home" or trailing-slash 308 redirects) to navigation requests.
+ *  - Removes trailing slashes from PRECACHE_PAGES to match native Next.js routing.
+ *  - Skips /api/* routes explicitly.
+ *  - Bumps CACHE_VERSION to invalidate stale v3 caches.
  */
 
-const CACHE_VERSION = 'classflow-ai-v3';
+const CACHE_VERSION = 'classflow-ai-v4';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
 
-// All pages to pre-cache on install
+// Canonical routes without trailing slashes (skip "/" since it redirects to "/home")
 const PRECACHE_PAGES = [
-  '/',
-  '/home/',
-  '/schedule/',
-  '/tasks/',
-  '/notes/',
-  '/question-papers/',
-  '/attendance/',
-  '/faculty/',
-  '/profile/',
-  '/calendar/',
-  '/focus/',
-  '/portal/',
-  '/drive/',
-  '/pdf/',
+  '/home',
+  '/schedule',
+  '/tasks',
+  '/notes',
+  '/question-papers',
+  '/attendance',
+  '/faculty',
+  '/profile',
+  '/calendar',
+  '/focus',
+  '/portal',
+  '/drive',
+  '/pdf',
 ];
 
 const PRECACHE_ASSETS = [
@@ -42,31 +38,31 @@ const PRECACHE_ASSETS = [
   '/icon-512.png',
 ];
 
-// ─── INSTALL: Pre-cache all shell pages ──────────────────────────────────────
+// ─── INSTALL: Pre-cache non-redirected app shell pages ───────────────────────
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const staticCache = await caches.open(STATIC_CACHE);
-      // Cache assets — don't fail install if a page isn't found
       await staticCache.addAll(PRECACHE_ASSETS).catch(() => {});
 
-      // Cache pages one by one so a 404 doesn't break the whole install
       for (const url of PRECACHE_PAGES) {
         try {
-          await staticCache.add(url);
+          const res = await fetch(url, { redirect: 'follow' });
+          if (res.ok && !res.redirected) {
+            await staticCache.put(url, res);
+          }
         } catch {
-          // Page may not exist yet in dev mode — that's OK
+          // Ignore individual precache failures during install
         }
       }
 
-      // Take control immediately without waiting for old SW to finish
       self.skipWaiting();
     })()
   );
 });
 
-// ─── ACTIVATE: Clean up old caches ───────────────────────────────────────────
+// ─── ACTIVATE: Clean up all older caches (including poisoned v3) ─────────────
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -77,64 +73,60 @@ self.addEventListener('activate', (event) => {
           .filter((name) => name.startsWith('classflow-ai-') && !name.startsWith(CACHE_VERSION))
           .map((name) => caches.delete(name))
       );
-      // Take control of all clients immediately
       self.clients.claim();
     })()
   );
 });
 
-// ─── FETCH: Smart caching strategy ───────────────────────────────────────────
+// ─── FETCH: Safe caching strategy (never return redirected nav responses) ───
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Only handle GET requests
+  // Only handle same-origin GET requests
   if (request.method !== 'GET') return;
+  if (url.origin !== self.location.origin) return;
 
-  // ── Skip external API calls (Supabase, OpenRouter, Google, etc.) ─────────
-  const isExternal = url.origin !== self.location.origin;
-  if (isExternal) return;
+  // Never intercept API routes or Next.js internal data/RSC requests
+  if (url.pathname.startsWith('/api/')) return;
+  if (request.headers.get('RSC') === '1') return;
 
-  // ── Next.js immutable static assets: Cache-First ─────────────────────────
+  // Never intercept the root redirect route "/" — let the browser follow HTTP redirect natively
+  if (request.mode === 'navigate' && url.pathname === '/') return;
+
+  // Next.js immutable static assets: Cache-First
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
     return;
   }
 
-  // ── Next.js image optimization: Cache-First ──────────────────────────────
+  // Next.js image optimization: Cache-First
   if (url.pathname.startsWith('/_next/image')) {
     event.respondWith(cacheFirst(request, DYNAMIC_CACHE));
     return;
   }
 
-  // ── Google Fonts: Cache-First ─────────────────────────────────────────────
+  // App icons / manifest / static images: Cache-First
   if (
-    url.hostname === 'fonts.googleapis.com' ||
-    url.hostname === 'fonts.gstatic.com'
+    url.pathname.match(/\.(png|ico|svg|webp|jpg|jpeg|woff2?)$/) ||
+    url.pathname === '/manifest.json'
   ) {
-    event.respondWith(cacheFirst(request, FONT_CACHE));
-    return;
-  }
-
-  // ── App icon / manifest: Cache-First ─────────────────────────────────────
-  if (url.pathname.match(/\.(png|ico|svg|webp|jpg|jpeg)$/) ||
-      url.pathname === '/manifest.json') {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
     return;
   }
 
-  // ── HTML navigation: Stale-While-Revalidate with offline fallback ─────────
+  // HTML navigation requests: Network-First with safe non-redirected fallback
   if (request.mode === 'navigate' || request.headers.get('Accept')?.includes('text/html')) {
-    event.respondWith(staleWhileRevalidate(request, DYNAMIC_CACHE));
+    event.respondWith(networkFirstNavigation(request, DYNAMIC_CACHE));
     return;
   }
 
-  // ── Everything else: Network with cache fallback ──────────────────────────
+  // Everything else: Network with cache fallback
   event.respondWith(networkWithCacheFallback(request, DYNAMIC_CACHE));
 });
 
-// ─── SYNC: Background sync for queued mutations ───────────────────────────────
+// ─── SYNC: Background sync for queued mutations ──────────────────────────────
 
 self.addEventListener('sync', (event) => {
   if (event.tag === 'timetable-sync') {
@@ -149,13 +141,36 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   }
   if (event.data === 'CACHE_PAGES') {
-    caches.open(DYNAMIC_CACHE).then((cache) => {
-      PRECACHE_PAGES.forEach((url) => cache.add(url).catch(() => {}));
+    caches.open(DYNAMIC_CACHE).then(async (cache) => {
+      for (const url of PRECACHE_PAGES) {
+        try {
+          const res = await fetch(url, { redirect: 'follow' });
+          if (res.ok && !res.redirected) {
+            await cache.put(url, res);
+          }
+        } catch {
+          // ignore
+        }
+      }
     });
   }
 });
 
-// ─── Strategy helpers ─────────────────────────────────────────────────────────
+// ─── Strategy helpers ────────────────────────────────────────────────────────
+
+/**
+ * Strip the `redirected` flag from a fetched Response so Chrome never aborts
+ * navigation requests with net::ERR_FAILED.
+ */
+async function stripRedirect(response) {
+  if (!response.redirected) return response;
+  const body = await response.arrayBuffer();
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
 
 async function cacheFirst(request, cacheName) {
   const cached = await caches.match(request);
@@ -163,47 +178,43 @@ async function cacheFirst(request, cacheName) {
 
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse.ok) {
+    if (networkResponse.ok && !networkResponse.redirected) {
       const cache = await caches.open(cacheName);
       cache.put(request, networkResponse.clone());
     }
     return networkResponse;
   } catch {
-    // Return a 503 if not cached and network fails
     return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
   }
 }
 
-async function staleWhileRevalidate(request, cacheName) {
-  const cached = await caches.match(request);
-
-  const fetchPromise = fetch(request)
-    .then(async (networkResponse) => {
-      if (networkResponse.ok) {
-        const cache = await caches.open(cacheName);
-        cache.put(request, networkResponse.clone());
-      }
-      return networkResponse;
-    })
-    .catch(() => {
-      // Network failed — return cached version or offline shell
-      return (
-        cached ||
-        caches.match('/') ||
-        new Response('<h1>Offline</h1><p>Please reconnect to continue.</p>', {
-          headers: { 'Content-Type': 'text/html' },
-        })
-      );
+async function networkFirstNavigation(request, cacheName) {
+  try {
+    const networkResponse = await fetch(request);
+    const safeResponse = await stripRedirect(networkResponse);
+    if (safeResponse.ok && !networkResponse.redirected) {
+      const cache = await caches.open(cacheName);
+      cache.put(request, safeResponse.clone());
+    }
+    return safeResponse;
+  } catch {
+    const cached =
+      (await caches.match(request)) ||
+      (await caches.match('/home'));
+    if (cached) {
+      return stripRedirect(cached);
+    }
+    return new Response('<h1>Offline</h1><p>Please reconnect to continue.</p>', {
+      status: 503,
+      headers: { 'Content-Type': 'text/html' },
     });
-
-  // Return stale cache instantly if available, network fetch updates in background
-  return cached || fetchPromise;
+  }
 }
 
 async function networkWithCacheFallback(request, cacheName) {
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse.ok) {
+    if (networkResponse.ok && !networkResponse.redirected) {
       const cache = await caches.open(cacheName);
       cache.put(request, networkResponse.clone());
     }
@@ -214,11 +225,10 @@ async function networkWithCacheFallback(request, cacheName) {
   }
 }
 
-// ─── Background sync flush ────────────────────────────────────────────────────
+// ─── Background sync flush ───────────────────────────────────────────────────
 
 async function flushSyncQueue() {
   try {
-    // Notify all clients to flush their IndexedDB offline sync queue
     const clients = await self.clients.matchAll({ type: 'window' });
     for (const client of clients) {
       client.postMessage({ type: 'FLUSH_SYNC_QUEUE' });

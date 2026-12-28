@@ -27,6 +27,7 @@ import { canEdit, DEFAULT_SECTION_ID, EffectiveSlot, SharedTimetableSlot } from 
 import TimetableSlotCard from '@/components/timetable/TimetableSlotCard';
 import AddExtraClassModal from '@/components/timetable/AddExtraClassModal';
 import LiveUpdateToast from '@/components/timetable/LiveUpdateToast';
+import { MascotBanner } from '@/components/ui/MascotBanner';
 import { COLLEGE_INFO } from '@/lib/timetable-data';
 
 const WORKING_DAYS = [1, 2, 3, 4, 5, 6]; // Mon-Sat (no Sunday)
@@ -103,10 +104,11 @@ function RoleBadge({ role }: { role: string }) {
   const cfg = ROLE_CONFIG[role] ?? ROLE_CONFIG.STUDENT;
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 4,
-      padding: '3px 10px', borderRadius: 20,
-      background: cfg.color + '18', color: cfg.color,
-      fontSize: 11, fontWeight: 700, border: `1px solid ${cfg.color}30`,
+      display: 'inline-flex', alignItems: 'center', gap: 5,
+      padding: '3px 10px', borderRadius: 999,
+      background: 'rgba(255, 255, 255, 0.94)', color: '#101D3D',
+      fontSize: 10.5, fontWeight: 700,
+      boxShadow: '0 2px 8px rgba(9, 28, 86, 0.16)',
     }}>
       {cfg.emoji} {cfg.label}
     </span>
@@ -241,30 +243,33 @@ export default function SchedulePage() {
       <LiveUpdateToast message={updateNotification} />
 
       {/* Header */}
-      <div className="animate-fade-up" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <div>
-            <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-              Schedule
-            </h1>
-            <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-              {COLLEGE_INFO.semester} · Section {COLLEGE_INFO.section} · {COLLEGE_INFO.shortName}
-              {isTodaySunday && <span style={{ marginLeft: 8, color: '#F59E0B', fontWeight: 700 }}>· Sunday — No Classes</span>}
-            </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <RoleBadge role={userRole} />
-            {/* Offline/Online indicator */}
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 4,
-              fontSize: 10, fontWeight: 700,
-              color: isOffline ? '#F59E0B' : '#10B981',
-            }}>
-              {isOffline ? <WifiOff size={12} /> : <Wifi size={12} />}
-              {isOffline ? 'Offline' : 'Live'}
+      <div style={{ marginBottom: 16 }}>
+        <MascotBanner
+          title="Schedule"
+          subtitle={`${COLLEGE_INFO.semester} · Section ${COLLEGE_INFO.section} · ${COLLEGE_INFO.shortName}${isTodaySunday ? ' · Sunday — Rest day' : ''}`}
+          mascot="hero"
+          badge={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <RoleBadge role={userRole} />
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '3px 9px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.2)',
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: isOffline ? '#FDE047' : '#FFFFFF',
+                }}
+              >
+                {isOffline ? <WifiOff size={11} /> : <Wifi size={11} />}
+                {isOffline ? 'Offline' : 'Live'}
+              </span>
             </div>
-          </div>
-        </div>
+          }
+        />
 
         {/* Admin action bar */}
         {canEdit(userRole) && (

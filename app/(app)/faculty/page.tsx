@@ -25,6 +25,7 @@ import {
   type SearchResult,
 } from '@/lib/faculty-engine';
 import { formatTime12 } from '@/lib/time-utils';
+import { MascotBanner } from '@/components/ui/MascotBanner';
 
 // Curated editorial accent tints for faculty monogram avatars
 const AVATAR_THEMES = [
@@ -458,70 +459,13 @@ export default function FacultyPage() {
   return (
     <div className="screen" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* Hero Header */}
-      <header
-        style={{
-          borderRadius: 'var(--radius-xl)',
-          padding: '24px 22px 22px',
-          background:
-            'radial-gradient(circle at 86% 20%, rgba(200, 255, 62, 0.2), transparent 46%), radial-gradient(circle at 12% 84%, rgba(34, 229, 116, 0.22), transparent 45%), linear-gradient(145deg, #0B110E 0%, #101E17 100%)',
-          color: '#FFFFFF',
-          border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: 'var(--shadow-md)',
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 14,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <div
-            className="font-mono-num"
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              color: 'var(--lime)',
-              marginBottom: 6,
-            }}
-          >
-            • SIT CSE III Sem 2026–27 · Section M
-          </div>
-          <h1
-            className="font-condensed"
-            style={{
-              fontSize: 'clamp(2.1rem, 4.6vw, 3.1rem)',
-              fontWeight: 800,
-              lineHeight: 0.96,
-              letterSpacing: '0.01em',
-              textTransform: 'uppercase',
-            }}
-          >
-            Faculty <span style={{ color: 'var(--lime)' }}>Directory</span>
-          </h1>
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)', marginTop: 8, maxWidth: 480 }}>
-            Live scheduled availability, subjects taught, and weekly timetables at a glance.
-          </p>
-        </div>
-
-        <div
-          style={{
-            width: 46,
-            height: 46,
-            borderRadius: 15,
-            background: 'rgba(200, 255, 62, 0.14)',
-            border: '1px solid rgba(200, 255, 62, 0.3)',
-            color: 'var(--lime)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <Users size={22} />
-        </div>
-      </header>
+      <MascotBanner
+        eyebrow="SIT CSE III Sem · Section M"
+        title="Faculty Directory"
+        subtitle="Live scheduled availability, subjects taught, and weekly timetables at a glance."
+        mascot="faculty"
+        variant="sky"
+      />
 
       {/* Bento Stats Strip */}
       <section className="faculty-stats-grid" aria-label="Faculty summary">
@@ -529,7 +473,7 @@ export default function FacultyPage() {
           style={{
             padding: '16px',
             borderRadius: 'var(--radius-lg)',
-            background: 'linear-gradient(155deg, #0DA352 0%, #066C36 100%)',
+            background: 'linear-gradient(155deg, #2D74FF 0%, #1D5CE5 100%)',
             color: '#FFFFFF',
             boxShadow: 'var(--shadow-sm)',
           }}

@@ -5,6 +5,7 @@ import { useApp } from '@/lib/app-context';
 import { Task, Priority, TaskCategory } from '@/lib/store';
 import { SUBJECTS, SubjectCode } from '@/lib/timetable-data';
 import { getDaysUntil, isToday, isTomorrow } from '@/lib/time-utils';
+import { MascotBanner } from '@/components/ui/MascotBanner';
 
 type TabId = 'today' | 'practice' | 'upcoming' | 'overdue' | 'completed';
 
@@ -115,23 +116,22 @@ export default function TasksPage() {
   return (
     <div className="screen">
       {/* Header */}
-      <div className="animate-fade-up" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Tasks</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-            {tabCounts.today} due today · {tabCounts.overdue > 0 ? <span style={{ color: '#EF4444', fontWeight: 700 }}>{tabCounts.overdue} overdue</span> : '0 overdue'}
-          </p>
-        </div>
-        <button
-          id="add-task-btn"
-          onClick={() => setShowAdd(!showAdd)}
-          aria-label="Add new task"
-          className="fab"
-          style={{ position: 'relative', bottom: 'unset', right: 'unset', width: 42, height: 42 }}
-        >
-          <Plus size={20} strokeWidth={2.5} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s cubic-bezier(0.34,1.56,0.64,1)' }} />
-        </button>
-      </div>
+      <MascotBanner
+        title="Tasks & Streaks"
+        subtitle={`${tabCounts.today} due today · ${tabCounts.overdue} overdue · Keep your streak glowing!`}
+        mascot="streak"
+        actions={
+          <button
+            id="add-task-btn"
+            onClick={() => setShowAdd(!showAdd)}
+            className="btn-coin"
+            style={{ padding: '7px 14px', fontSize: 12.5 }}
+          >
+            <Plus size={16} strokeWidth={2.6} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s cubic-bezier(0.34,1.56,0.64,1)' }} />
+            <span>{showAdd ? 'Close' : 'Add Task'}</span>
+          </button>
+        }
+      />
 
       {/* Today progress bar */}
       {todayTotal > 0 && (

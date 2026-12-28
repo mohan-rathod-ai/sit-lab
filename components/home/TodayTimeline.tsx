@@ -57,7 +57,7 @@ export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
       {/* Vertical line */}
       <div style={{
         position: 'absolute',
-        left: 46,
+        left: 52,
         top: 8,
         bottom: 8,
         width: 2,
@@ -112,16 +112,16 @@ export function TodayTimeline({ classes, currentClass }: TodayTimelineProps) {
           return (
             <div key={item.key} className="animate-fade-up" style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
               {/* Time */}
-              <div style={{
-                width: 38,
+              <div className="font-mono-num" style={{
+                width: 44,
                 textAlign: 'right',
                 fontSize: 11,
-                fontWeight: 600,
+                fontWeight: 700,
                 color: isActive ? subject.colorHex : isPast ? 'var(--text-tertiary)' : 'var(--text-secondary)',
                 paddingTop: 14,
                 flexShrink: 0,
               }}>
-                {entry.startTime.replace('0', '')}
+                {entry.startTime.replace(/^0/, '')}
               </div>
 
               {/* Dot */}

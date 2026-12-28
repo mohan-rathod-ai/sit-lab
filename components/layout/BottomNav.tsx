@@ -15,6 +15,7 @@ import {
   User,
   Sun,
   Moon,
+  Flame,
 } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import {
@@ -52,6 +53,10 @@ export function BottomNav() {
     return getDaysUntil(new Date(t.dueDate + 'T00:00:00')) < 0;
   }).length;
 
+  const maxStreak = data.tasks
+    .filter(t => t.category === 'practice')
+    .reduce((max, t) => Math.max(max, t.streakCount ?? 0), 0);
+
   const nowMin = getCurrentTimeMinutes();
   const todayDay = new Date().getDay();
   const classAlertBadge =
@@ -79,13 +84,12 @@ export function BottomNav() {
   };
 
   const firstName = data.settings.name?.split(' ')[0] || 'Student';
-  const initial = firstName.charAt(0).toUpperCase();
 
   return (
     <>
-      {/* ─── Desktop Floating Top Pill Navbar (>= 1024px) ─── */}
+      {/* ─── Desktop Floating Pill Navbar (>= 1024px) ─── */}
       <header className="desktop-topbar" role="banner">
-        {/* Brand mark */}
+        {/* Brand with 3D Blue Mascot Avatar */}
         <Link
           href="/home"
           prefetch={false}
@@ -99,29 +103,31 @@ export function BottomNav() {
         >
           <span
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 10,
-              background: 'var(--obsidian)',
-              color: 'var(--lime)',
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              background: 'linear-gradient(145deg, #60A5FA 0%, #1D5CE5 100%)',
               display: 'inline-flex',
-              alignItems: 'center',
+              alignItems: 'flex-end',
               justifyContent: 'center',
-              fontFamily: 'var(--font-condensed)',
-              fontWeight: 800,
-              fontSize: 16,
-              letterSpacing: '-0.02em',
-              border: '1px solid rgba(200,255,62,0.35)',
+              overflow: 'hidden',
+              border: '2px solid #FFFFFF',
+              boxShadow: '0 6px 14px rgba(29, 92, 229, 0.28)',
             }}
           >
-            CF
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/characters/ai-buddy.webp"
+              alt="ClassFlow Buddy"
+              style={{ width: 34, height: 34, objectFit: 'contain', transform: 'translateY(2px)' }}
+            />
           </span>
           <span
+            className="font-display"
             style={{
-              fontFamily: 'var(--font-display)',
               fontWeight: 700,
-              fontSize: 15,
-              letterSpacing: '-0.03em',
+              fontSize: 17,
+              letterSpacing: '-0.02em',
               color: 'var(--text-primary)',
             }}
           >
@@ -135,7 +141,7 @@ export function BottomNav() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 2,
+            gap: 3,
           }}
         >
           {DESKTOP_NAV.map(({ href, label }) => {
@@ -148,11 +154,12 @@ export function BottomNav() {
                 prefetch={false}
                 style={{
                   position: 'relative',
-                  padding: '8px 13px',
+                  padding: '8px 14px',
                   borderRadius: 999,
-                  fontSize: 13,
-                  fontWeight: active ? 700 : 550,
-                  color: active ? 'var(--lime-ink)' : 'var(--text-secondary)',
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 13.5,
+                  fontWeight: active ? 600 : 500,
+                  color: active ? '#FFFFFF' : 'var(--text-secondary)',
                   textDecoration: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -169,9 +176,9 @@ export function BottomNav() {
                       position: 'absolute',
                       inset: 0,
                       borderRadius: 999,
-                      background: 'var(--lime)',
+                      background: 'linear-gradient(135deg, #2D74FF 0%, #1D5CE5 100%)',
                       zIndex: 0,
-                      boxShadow: '0 4px 14px rgba(200, 255, 62, 0.35)',
+                      boxShadow: '0 6px 16px rgba(29, 92, 229, 0.34)',
                     }}
                   />
                 )}
@@ -181,8 +188,8 @@ export function BottomNav() {
                     style={{
                       position: 'relative',
                       zIndex: 1,
-                      minWidth: 16,
-                      height: 16,
+                      minWidth: 17,
+                      height: 17,
                       padding: '0 4px',
                       borderRadius: 999,
                       background: '#EF4444',
@@ -205,7 +212,7 @@ export function BottomNav() {
                       width: 7,
                       height: 7,
                       borderRadius: '50%',
-                      background: '#F59E0B',
+                      background: '#FACC15',
                     }}
                   />
                 )}
@@ -215,17 +222,40 @@ export function BottomNav() {
         </nav>
 
         {/* Right Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {/* Golden Streak Pill (Kidtopia coin pill inspired) */}
+          <Link
+            href="/tasks"
+            prefetch={false}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '6px 12px',
+              borderRadius: 999,
+              background: 'linear-gradient(180deg, #FEF08A 0%, #FACC15 100%)',
+              color: '#422006',
+              fontFamily: 'var(--font-display)',
+              fontSize: 12.5,
+              fontWeight: 700,
+              textDecoration: 'none',
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.28)',
+            }}
+          >
+            <Flame size={13} fill="#EA580C" color="#EA580C" />
+            <span>{maxStreak}d</span>
+          </Link>
+
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={resolvedDark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={resolvedDark ? 'Light mode' : 'Dark mode'}
             style={{
-              width: 36,
-              height: 36,
+              width: 38,
+              height: 38,
               borderRadius: '50%',
-              border: '1px solid var(--border)',
+              border: '1.5px solid var(--border)',
               background: 'var(--bg-elevated)',
               color: 'var(--text-primary)',
               display: 'inline-flex',
@@ -235,7 +265,7 @@ export function BottomNav() {
               transition: 'transform 0.2s ease',
             }}
           >
-            {resolvedDark ? <Sun size={15} /> : <Moon size={15} />}
+            {resolvedDark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
           <Link
@@ -245,38 +275,43 @@ export function BottomNav() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              padding: '4px 12px 4px 4px',
+              padding: '4px 13px 4px 4px',
               borderRadius: 999,
-              background: 'var(--obsidian)',
+              background: 'linear-gradient(135deg, #2D74FF 0%, #1D5CE5 100%)',
               color: '#FFFFFF',
               textDecoration: 'none',
-              fontSize: 12,
-              fontWeight: 650,
-              border: '1px solid rgba(255,255,255,0.12)',
+              fontFamily: 'var(--font-display)',
+              fontSize: 13,
+              fontWeight: 600,
+              boxShadow: '0 6px 16px rgba(29, 92, 229, 0.28)',
             }}
           >
             <span
               style={{
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 borderRadius: '50%',
-                background: 'var(--lime)',
-                color: 'var(--lime-ink)',
+                background: '#DBEAFE',
                 display: 'inline-flex',
-                alignItems: 'center',
+                alignItems: 'flex-end',
                 justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: 12,
+                overflow: 'hidden',
+                border: '1.5px solid #FFFFFF',
               }}
             >
-              {initial}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/characters/hero.webp"
+                alt=""
+                style={{ width: 28, height: 28, objectFit: 'contain', objectPosition: 'top' }}
+              />
             </span>
             <span>{firstName}</span>
           </Link>
         </div>
       </header>
 
-      {/* ─── Mobile / Tablet Floating Capsule Dock (< 1024px) ─── */}
+      {/* ─── Mobile / Tablet Floating Royal Cobalt Dock (< 1024px) ─── */}
       <div className="mobile-dock-wrap">
         <nav className="mobile-dock" aria-label="Main navigation">
           {MOBILE_NAV.map(({ href, icon: Icon, label }) => {
@@ -297,45 +332,46 @@ export function BottomNav() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 2,
-                  borderRadius: 999,
+                  borderRadius: 21,
                   textDecoration: 'none',
-                  color: active ? 'var(--lime-ink)' : 'rgba(240, 245, 242, 0.65)',
+                  color: active ? '#1D5CE5' : 'rgba(239, 246, 255, 0.80)',
                   transition: 'color 0.2s ease',
                 }}
               >
                 {active && (
                   <motion.span
                     layoutId="mobile-dock-active"
-                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
                     style={{
                       position: 'absolute',
                       inset: 2,
-                      borderRadius: 999,
-                      background: 'var(--lime)',
+                      borderRadius: 20,
+                      background: '#FFFFFF',
                       zIndex: 0,
-                      boxShadow: '0 4px 16px rgba(200, 255, 62, 0.35)',
+                      boxShadow: '0 6px 16px rgba(9, 28, 86, 0.22)',
                     }}
                   />
                 )}
                 <span style={{ position: 'relative', zIndex: 1, display: 'flex' }}>
-                  <Icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+                  <Icon size={19} strokeWidth={active ? 2.5 : 2} />
                   {href === '/tasks' && overdueBadge > 0 && (
                     <span
                       style={{
                         position: 'absolute',
                         top: -4,
                         right: -7,
-                        minWidth: 14,
-                        height: 14,
+                        minWidth: 15,
+                        height: 15,
                         padding: '0 3px',
                         borderRadius: 999,
                         background: '#EF4444',
                         color: '#fff',
-                        fontSize: 8,
+                        fontSize: 8.5,
                         fontWeight: 800,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        border: '1.5px solid #FFFFFF',
                       }}
                     >
                       {overdueBadge > 9 ? '9+' : overdueBadge}
@@ -350,7 +386,8 @@ export function BottomNav() {
                         width: 8,
                         height: 8,
                         borderRadius: '50%',
-                        background: '#F59E0B',
+                        background: '#FACC15',
+                        border: '1.5px solid #FFFFFF',
                       }}
                     />
                   )}
@@ -359,8 +396,9 @@ export function BottomNav() {
                   style={{
                     position: 'relative',
                     zIndex: 1,
-                    fontSize: 9,
-                    fontWeight: active ? 800 : 500,
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 9.5,
+                    fontWeight: active ? 700 : 500,
                     letterSpacing: '0.01em',
                     lineHeight: 1,
                     whiteSpace: 'nowrap',

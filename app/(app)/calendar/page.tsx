@@ -53,13 +53,17 @@ export default function CalendarPage() {
   return (
     <div className="screen">
       {/* Header */}
-      <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-          Academic Calendar
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-          SIT Tumakuru · Odd Semester 2026–27
-        </p>
+      <div className="subpage-hero" style={{ background: 'radial-gradient(circle at 86% 35%, rgba(165, 180, 252, 0.42), transparent 46%), linear-gradient(142deg, #4F7BFF 0%, #1D5CE5 58%, #1341B3 100%)' }}>
+        <div style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
+          <h1 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.12 }}>
+            Academic Calendar
+          </h1>
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
+            SIT Tumakuru · Odd Semester 2026–27
+          </p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/characters/hero.webp" alt="" aria-hidden="true" className="subpage-hero-mascot" draggable={false} />
       </div>
 
       {/* Key Countdown Cards */}

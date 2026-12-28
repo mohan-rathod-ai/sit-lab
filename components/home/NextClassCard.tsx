@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { MapPin, User2, ChevronRight, Clock, Sparkles, Bell } from 'lucide-react';
+import { MapPin, User2, Clock, Sparkles, Bell } from 'lucide-react';
 import { TimetableEntry, SUBJECTS } from '@/lib/timetable-data';
 import { formatTime12, getSecondsUntilClass, getClassProgress, formatTimeRange } from '@/lib/time-utils';
 import { useApp } from '@/lib/app-context';
@@ -42,34 +42,53 @@ export function NextClassCard({ nextClass, currentClass }: NextClassCardProps) {
 
   if (!displayClass) {
     return (
-      <div className="card-elevated animate-fade-up" style={{
-        background: 'linear-gradient(135deg, var(--bg-elevated), var(--bg-surface))',
-        textAlign: 'center',
-        padding: '40px 24px',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        {/* Decorative background orbs */}
-        <div style={{ position: 'absolute', top: -20, right: -20, width: 120, height: 120, borderRadius: '50%', background: 'rgba(var(--accent-rgb),0.05)' }} />
-        <div style={{ position: 'absolute', bottom: -10, left: -10, width: 80, height: 80, borderRadius: '50%', background: 'rgba(168,85,247,0.05)' }} />
-        <div className="sticker-xl sticker-float" style={{ display: 'block', marginBottom: 16 }}>🌤️</div>
-        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
+      <div className="calm-mascot-card animate-fade-up">
+        <div
+          style={{
+            position: 'relative',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 10,
+          }}
+        >
+          <span
+            className="floating-chip"
+            style={{ top: 8, left: '12%', fontSize: 11, color: '#1D4ED8' }}
+          >
+            All clear
+          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/characters/calm.webp"
+            alt="Calm companion"
+            draggable={false}
+            style={{
+              width: 158,
+              height: 'auto',
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 16px 22px rgba(29, 92, 229, 0.22))',
+              animation: 'float-gentle 4.2s ease-in-out infinite',
+            }}
+          />
+          <span
+            className="floating-chip"
+            style={{ bottom: 10, right: '10%', fontSize: 11, color: '#059669' }}
+          >
+            Rest mode
+          </span>
+        </div>
+        <div className="font-display" style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>
           No more classes today
         </div>
-        <div style={{ marginTop: 8, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          Perfect time to focus on your goals ✨
-        </div>
-        <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center', gap: 10, fontSize: 22 }}>
-          {['📚', '☕', '🎵', '🏃', '😌'].map((s, i) => (
-            <span key={i} style={{ animation: `float-gentle ${2 + i * 0.3}s ${i * 0.15}s ease-in-out infinite` }}>{s}</span>
-          ))}
+        <div style={{ marginTop: 6, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          A calmer window to revise saved papers, stretch, or plan tomorrow.
         </div>
       </div>
     );
   }
 
   const subject = SUBJECTS[displayClass.subjectId];
-  // Apply local overrides if any
   const overrides = data.settings.subjectOverrides?.[displayClass.subjectId];
   const displayName = overrides?.shortName ?? (subject.shortName !== subject.name ? subject.name : subject.shortName);
   const displayFaculty = overrides?.faculty ?? (displayClass.faculty ?? subject.faculty);
@@ -87,152 +106,252 @@ export function NextClassCard({ nextClass, currentClass }: NextClassCardProps) {
         ? `Starts in ${hours}h ${mins}m`
         : `Tomorrow at ${formatTime12(displayClass.startTime)}`;
 
-  const urgency = !isOngoing && secondsLeft < 1800; // < 30 min
+  const urgency = !isOngoing && secondsLeft < 1800;
 
   return (
     <div
       className={`animate-fade-up ${urgency ? 'animate-pulse-glow' : ''}`}
       style={{
-        borderRadius: 'var(--radius-xl)',
+        borderRadius: 30,
         overflow: 'hidden',
         position: 'relative',
-        boxShadow: `var(--shadow-lg)`,
+        boxShadow: '0 18px 40px rgba(20, 48, 120, 0.22)',
       }}
     >
-      {/* Gradient background using subject color */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        background: `linear-gradient(145deg, ${subject.colorHex}E0, ${subject.colorHex}A0)`,
-      }} />
+      {/* Rich glossy cobalt/subject blended backdrop */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `radial-gradient(circle at 86% 24%, rgba(255,255,255,0.22), transparent 44%), linear-gradient(142deg, #2768F5 0%, #1D5CE5 48%, ${subject.colorHex}DD 100%)`,
+        }}
+      />
 
-      {/* Animated shimmer overlay */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.06) 50%, transparent 60%)',
-        backgroundSize: '200% 100%',
-        animation: 'gradient-shift 3s ease infinite',
-      }} />
+      {/* Concentric subtle rings */}
+      <div
+        style={{
+          position: 'absolute',
+          width: 240,
+          height: 240,
+          borderRadius: '50%',
+          border: '1.5px solid rgba(255,255,255,0.14)',
+          right: -60,
+          top: -70,
+          boxShadow: '0 0 0 42px rgba(255,255,255,0.03), 0 0 0 43px rgba(255,255,255,0.08)',
+          pointerEvents: 'none',
+        }}
+      />
 
-      {/* Decorative orbs */}
-      <div style={{
-        position: 'absolute', top: -40, right: -40,
-        width: 180, height: 180, borderRadius: '50%',
-        background: 'rgba(255,255,255,0.10)',
-      }} />
-      <div style={{
-        position: 'absolute', bottom: -20, left: -20,
-        width: 110, height: 110, borderRadius: '50%',
-        background: 'rgba(255,255,255,0.06)',
-      }} />
-
-      {/* Content */}
-      <div style={{ position: 'relative', padding: '28px 24px 24px' }}>
+      <div style={{ position: 'relative', padding: '24px 22px 22px' }}>
         {/* Label row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            background: 'rgba(255,255,255,0.22)', color: 'white',
-            padding: '4px 12px', borderRadius: 'var(--radius-pill)',
-            fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase',
-          }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'rgba(255,255,255,0.94)',
+              color: isOngoing ? '#059669' : '#1D4ED8',
+              padding: '5px 12px',
+              borderRadius: 999,
+              fontSize: 11,
+              fontWeight: 800,
+              letterSpacing: '0.03em',
+            }}
+          >
             {isOngoing ? (
               <>
-                <span style={{
-                  width: 7, height: 7, borderRadius: '50%',
-                  background: '#4ADE80', boxShadow: '0 0 6px #4ADE80',
-                  animation: 'pulse-glow 1.5s infinite',
-                }} />
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: '#10B981',
+                    boxShadow: '0 0 0 3px rgba(16,185,129,0.25)',
+                  }}
+                />
                 Live Now
               </>
             ) : (
-              <><Sparkles size={11} /> Next Class</>
+              <>
+                <Sparkles size={12} /> Next Class
+              </>
             )}
           </span>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{
-              background: 'rgba(255,255,255,0.22)', color: 'white',
-              padding: '4px 10px', borderRadius: 'var(--radius-pill)',
-              fontSize: 11, fontWeight: 600,
-            }}>
+            <span
+              style={{
+                background: 'rgba(255,255,255,0.22)',
+                color: 'white',
+                padding: '4px 11px',
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+              }}
+            >
               {displayClass.type}
             </span>
-            {/* Notification bell status */}
             {typeof window !== 'undefined' && 'Notification' in window && (
-              <span style={{
-                background: Notification.permission === 'granted' ? 'rgba(74,222,128,0.25)' : 'rgba(255,255,255,0.15)',
-                width: 28, height: 28, borderRadius: '50%',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <Bell size={13} color={Notification.permission === 'granted' ? '#4ADE80' : 'rgba(255,255,255,0.7)'} />
+              <span
+                style={{
+                  background:
+                    Notification.permission === 'granted'
+                      ? 'rgba(250,204,21,0.3)'
+                      : 'rgba(255,255,255,0.16)',
+                  width: 30,
+                  height: 30,
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Bell
+                  size={14}
+                  color={
+                    Notification.permission === 'granted'
+                      ? '#FDE047'
+                      : 'rgba(255,255,255,0.85)'
+                  }
+                />
               </span>
             )}
           </div>
         </div>
 
-        {/* Subject icon + name with big sticker */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 20 }}>
-          <span
-            className="sticker-lg sticker-bounce"
-            style={{ lineHeight: 1, flexShrink: 0 }}
-          >
-            {subject.icon}
-          </span>
-          <div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: 'white', lineHeight: 1.2, letterSpacing: '-0.02em' }}>
+        {/* Subject title + right peek icon */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            <div
+              className="font-display"
+              style={{
+                fontSize: 'clamp(1.3rem, 2.8vw, 1.65rem)',
+                fontWeight: 700,
+                color: 'white',
+                lineHeight: 1.18,
+                letterSpacing: '-0.02em',
+              }}
+            >
               {displayName}
             </div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', marginTop: 4, fontFamily: 'monospace', letterSpacing: '0.04em' }}>
+            <div
+              className="font-mono-num"
+              style={{
+                fontSize: 12,
+                color: 'rgba(255,255,255,0.8)',
+                marginTop: 4,
+              }}
+            >
               {subject.code}
             </div>
           </div>
+
+          <span
+            style={{
+              width: 58,
+              height: 58,
+              borderRadius: 20,
+              background: 'rgba(255,255,255,0.22)',
+              border: '1.5px solid rgba(255,255,255,0.34)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 28,
+              flexShrink: 0,
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            {subject.icon}
+          </span>
         </div>
 
-        {/* Info row */}
-        <div style={{ display: 'flex', gap: 20, marginBottom: 16, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
-            <Clock size={13} />
+        {/* Info chips */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              borderRadius: 999,
+              background: 'rgba(255,255,255,0.16)',
+              color: 'white',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            <Clock size={12} />
             {formatTimeRange(displayClass.startTime, displayClass.endTime)}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
-            <MapPin size={13} />
+          </span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              borderRadius: 999,
+              background: 'rgba(255,255,255,0.16)',
+              color: 'white',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            <MapPin size={12} />
             {displayRoom}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
-            <User2 size={13} />
+          </span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              borderRadius: 999,
+              background: 'rgba(255,255,255,0.16)',
+              color: 'white',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            <User2 size={12} />
             {displayFaculty}
-          </div>
+          </span>
         </div>
 
-        {/* Progress bar */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{
-            height: 6,
-            background: 'rgba(255,255,255,0.22)',
-            borderRadius: 'var(--radius-pill)',
-            overflow: 'hidden',
-          }}>
-            <div style={{
-              height: '100%',
-              width: `${isOngoing ? progress : Math.max(2, 100 - (secondsLeft / (60 * 60)) * 100)}%`,
-              background: 'linear-gradient(90deg, rgba(255,255,255,0.95), rgba(255,255,255,0.7))',
-              borderRadius: 'var(--radius-pill)',
-              transition: 'width 0.5s ease',
-              boxShadow: '0 0 8px rgba(255,255,255,0.4)',
-            }} />
+        {/* Progress track */}
+        <div style={{ marginBottom: 12 }}>
+          <div
+            style={{
+              height: 8,
+              background: 'rgba(255,255,255,0.24)',
+              borderRadius: 999,
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: '100%',
+                width: `${isOngoing ? progress : Math.max(4, 100 - (secondsLeft / (60 * 60)) * 100)}%`,
+                background: 'linear-gradient(90deg, #FEF08A, #FFFFFF)',
+                borderRadius: 999,
+                transition: 'width 0.5s ease',
+              }}
+            />
           </div>
         </div>
 
         {/* Countdown */}
-        <div style={{
-          fontSize: urgency ? 22 : 18,
-          fontWeight: 800,
-          color: 'white',
-          fontVariantNumeric: 'tabular-nums',
-          letterSpacing: '-0.02em',
-          animation: urgency ? 'countdown-tick 1s ease-in-out infinite' : 'none',
-        }}>
-          {urgency && '⚡ '}{countdownText}
+        <div
+          className="font-display"
+          style={{
+            fontSize: urgency ? 22 : 19,
+            fontWeight: 700,
+            color: 'white',
+            fontVariantNumeric: 'tabular-nums',
+            letterSpacing: '-0.01em',
+          }}
+        >
+          {countdownText}
         </div>
       </div>
     </div>

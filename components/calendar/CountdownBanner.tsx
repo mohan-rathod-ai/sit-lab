@@ -8,16 +8,16 @@ export function CountdownBanner() {
   if (events.length === 0) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {events.map(({ event, daysLeft }) => {
         const config = EVENT_TYPE_CONFIG[event.type];
         const { label, urgency } = formatCountdown(daysLeft);
 
         const urgencyStyle = {
-          critical: { bg: '#FEF2F2', border: '#FCA5A5', accent: '#EF4444', glow: 'rgba(239,68,68,0.15)' },
-          warning:  { bg: '#FFFBEB', border: '#FCD34D', accent: '#D97706', glow: 'rgba(217,119,6,0.12)' },
-          info:     { bg: '#EFF6FF', border: '#93C5FD', accent: '#2563EB', glow: 'rgba(37,99,235,0.1)' },
-          safe:     { bg: '#F0FDF4', border: '#86EFAC', accent: '#059669', glow: 'rgba(5,150,105,0.08)' },
+          critical: { bg: '#FFF1F2', border: '#FECDD3', accent: '#E11D48', glow: 'rgba(225,29,72,0.14)' },
+          warning:  { bg: '#FFFBEB', border: '#FDE68A', accent: '#D97706', glow: 'rgba(217,119,6,0.12)' },
+          info:     { bg: '#EFF6FF', border: '#BFDBFE', accent: '#1D5CE5', glow: 'rgba(29,92,229,0.12)' },
+          safe:     { bg: '#F0FDF4', border: '#BBF7D0', accent: '#059669', glow: 'rgba(5,150,105,0.10)' },
         }[urgency];
 
         return (
@@ -28,52 +28,58 @@ export function CountdownBanner() {
               textDecoration: 'none',
               display: 'flex',
               alignItems: 'center',
-              gap: 12,
-              padding: '12px 16px',
+              gap: 13,
+              padding: '13px 16px',
               background: urgencyStyle.bg,
-              border: `1px solid ${urgencyStyle.border}`,
-              borderRadius: 14,
-              boxShadow: urgency === 'critical' ? `0 4px 16px ${urgencyStyle.glow}` : 'none',
+              border: `1.5px solid ${urgencyStyle.border}`,
+              borderRadius: 22,
+              boxShadow: urgency === 'critical' ? `0 8px 20px ${urgencyStyle.glow}` : 'var(--shadow-sm)',
               transition: 'transform 0.2s ease',
             }}
           >
             <div style={{
-              width: 40,
-              height: 40,
-              borderRadius: 10,
+              width: 44,
+              height: 44,
+              borderRadius: 15,
               background: config.bg,
               border: `1px solid ${urgencyStyle.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: 18,
+              fontSize: 20,
               flexShrink: 0,
             }}>
               {config.emoji}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#0F0A1E', lineHeight: 1.3 }}>
+              <div className="font-display" style={{ fontSize: 14.5, fontWeight: 600, color: '#101D3D', lineHeight: 1.25 }}>
                 {event.title}
               </div>
-              <div style={{ fontSize: 11, color: '#8B85A0', marginTop: 2 }}>
+              <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
                 {event.startDate}{event.endDate && event.endDate !== event.startDate ? ` – ${event.endDate}` : ''}
               </div>
             </div>
             <div style={{
               textAlign: 'right',
               flexShrink: 0,
+              padding: '6px 12px',
+              borderRadius: 999,
+              background: '#FFFFFF',
+              border: `1px solid ${urgencyStyle.border}`,
             }}>
-              <div style={{
-                fontSize: 14,
-                fontWeight: 800,
+              <div className="font-display" style={{
+                fontSize: 13.5,
+                fontWeight: 700,
                 color: urgencyStyle.accent,
-                lineHeight: 1.2,
+                lineHeight: 1.1,
               }}>
                 {label}
               </div>
-              <div style={{ fontSize: 10, color: '#8B85A0', marginTop: 2 }}>
-                {daysLeft >= 0 ? 'to go' : ''}
-              </div>
+              {daysLeft >= 0 && (
+                <div style={{ fontSize: 9.5, color: '#64748B', marginTop: 1, fontWeight: 600 }}>
+                  to go
+                </div>
+              )}
             </div>
           </Link>
         );

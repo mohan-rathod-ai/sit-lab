@@ -27,6 +27,7 @@ import {
   PaperListSkeleton,
   QuestionPapersErrorState,
 } from '@/components/question-papers/StatusStates';
+import { MascotBanner } from '@/components/ui/MascotBanner';
 
 type ViewMode = 'browse' | 'list' | 'bookmarks';
 
@@ -330,101 +331,43 @@ function QuestionPapersContent() {
 
   return (
     <div className="screen qp-screen">
-      {/* Page Header — Editorial Obsidian Hero Card */}
-      <header
-        className="qp-hero-header"
-        style={{
-          marginBottom: 20,
-          borderRadius: 'var(--radius-xl)',
-          padding: '22px 22px 20px',
-          background:
-            'radial-gradient(circle at 88% 20%, rgba(200, 255, 62, 0.22), transparent 46%), radial-gradient(circle at 12% 85%, rgba(34, 229, 116, 0.2), transparent 45%), linear-gradient(145deg, #0B110E 0%, #101D16 100%)',
-          color: '#FFFFFF',
-          border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: 'var(--shadow-md)',
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 14,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <div
-            className="font-mono-num"
+      {/* Page Header — 3D Study Buddy Cobalt Banner */}
+      <MascotBanner
+        eyebrow="SIT Library Catalogue"
+        title="Question Papers"
+        subtitle={
+          facets
+            ? `${facets.total.toLocaleString()} papers across ${facets.departments.length} departments${facets.withPdf > 0 ? ` · ${facets.withPdf.toLocaleString()} PDFs ready` : ''}`
+            : 'Department → Semester → Subject → Exam Year'
+        }
+        mascot="study"
+        variant="indigo"
+        actions={
+          <button
+            type="button"
+            onClick={handleManualRefresh}
+            disabled={refreshing}
+            aria-label="Refresh question paper catalogue"
+            title="Refresh catalogue"
             style={{
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              color: 'var(--lime)',
-              marginBottom: 6,
-            }}
-          >
-            • SIT Library Catalogue Archive
-          </div>
-          <h1
-            className="font-condensed"
-            style={{
-              fontSize: 'clamp(2rem, 4.5vw, 3rem)',
-              fontWeight: 800,
-              letterSpacing: '0.01em',
-              textTransform: 'uppercase',
-              lineHeight: 0.96,
-              color: '#FFFFFF',
-            }}
-          >
-            Question <span style={{ color: 'var(--lime)' }}>Papers</span>
-          </h1>
-          <div
-            style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: 8,
-              flexWrap: 'wrap',
-              marginTop: 12,
+              gap: 6,
+              padding: '7px 14px',
+              borderRadius: 999,
+              background: 'rgba(255,255,255,0.2)',
+              border: '1px solid rgba(255,255,255,0.32)',
+              color: '#FFFFFF',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: refreshing ? 'wait' : 'pointer',
             }}
           >
-            {facets ? (
-              <>
-                <span className="qp-hero-pill">
-                  <strong className="font-mono-num">{facets.total.toLocaleString()}</strong> papers
-                </span>
-                <span className="qp-hero-pill">
-                  <strong className="font-mono-num">{facets.departments.length}</strong> departments
-                </span>
-                {facets.withPdf > 0 && (
-                  <span className="qp-hero-pill" style={{ borderColor: 'rgba(200,255,62,0.35)', color: 'var(--lime)' }}>
-                    <strong className="font-mono-num">{facets.withPdf.toLocaleString()}</strong> PDFs ready
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="qp-hero-pill">Department → Semester → Subject → Exam Year</span>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleManualRefresh}
-          disabled={refreshing}
-          aria-label="Refresh question paper catalogue"
-          title="Refresh catalogue"
-          className="qp-icon-btn"
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.1)',
-            borderColor: 'rgba(255,255,255,0.2)',
-            color: '#FFFFFF',
-            flexShrink: 0,
-          }}
-        >
-          <RefreshCw size={16} className={refreshing ? 'animate-spin' : undefined} />
-        </button>
-      </header>
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : undefined} />
+            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+        }
+      />
 
       {/* Search & Filter Bar */}
       <div style={{ marginBottom: 16 }}>

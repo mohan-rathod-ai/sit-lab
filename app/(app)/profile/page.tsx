@@ -13,12 +13,12 @@ import { EditableSubjectRow } from '@/components/profile/EditableSubjectRow';
 import { BookOpen } from 'lucide-react';
 
 const ACCENT_COLORS = [
-  { hex: '#7C3AED', label: 'Purple' },
-  { hex: '#2563EB', label: 'Blue'   },
+  { hex: '#1D5CE5', label: 'Cobalt' },
+  { hex: '#0EA5E9', label: 'Sky'    },
   { hex: '#059669', label: 'Green'  },
   { hex: '#EA580C', label: 'Orange' },
+  { hex: '#7C3AED', label: 'Purple' },
   { hex: '#DB2777', label: 'Pink'   },
-  { hex: '#0EA5E9', label: 'Sky'    },
 ];
 
 const THEMES = [
@@ -230,41 +230,42 @@ export default function ProfilePage() {
 
       {/* ── Hero Card ── */}
       <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-        <div style={{
-          background: 'linear-gradient(135deg, var(--accent) 0%, #A855F7 60%, #EC4899 100%)',
-          borderRadius: 'var(--radius-xl)',
-          padding: '28px 24px',
-          color: 'white',
-          position: 'relative',
-          overflow: 'hidden',
-        }}>
-          {/* Decorative circles */}
-          <div style={{ position: 'absolute', top: -30, right: -30, width: 140, height: 140, borderRadius: '50%', background: 'rgba(255,255,255,0.06)' }} />
-          <div style={{ position: 'absolute', bottom: -20, left: -20, width: 100, height: 100, borderRadius: '50%', background: 'rgba(255,255,255,0.04)' }} />
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18, position: 'relative' }}>
-            {/* Avatar */}
+        <div
+          className="subpage-hero"
+          style={{
+            marginBottom: 0,
+            padding: '24px 22px',
+            background:
+              'radial-gradient(circle at 86% 35%, rgba(96, 165, 250, 0.45), transparent 46%), linear-gradient(142deg, #2D74FF 0%, #1D5CE5 56%, #1341B3 100%)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
+            {/* 3D Mascot Avatar */}
             <div style={{
               width: 68, height: 68, borderRadius: '50%',
-              background: 'rgba(255,255,255,0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 28, fontWeight: 900, flexShrink: 0,
-              border: '2.5px solid rgba(255,255,255,0.35)',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
-              backdropFilter: 'blur(8px)',
+              background: 'linear-gradient(145deg, #DBEAFE 0%, #93C5FD 100%)',
+              display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+              overflow: 'hidden', flexShrink: 0,
+              border: '3px solid #FFFFFF',
+              boxShadow: '0 8px 20px rgba(9, 28, 86, 0.28)',
             }}>
-              {(s.name || 'S').charAt(0).toUpperCase()}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/characters/ai-buddy.webp"
+                alt="Student avatar"
+                style={{ width: 64, height: 64, objectFit: 'contain' }}
+              />
             </div>
 
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 11, opacity: 0.7, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 4 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 11, opacity: 0.82, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 2 }}>
                 Student Profile
               </div>
-              <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em' }}>
+              <div className="font-display" style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.15 }}>
                 {s.name || 'Your Name'}
               </div>
-              <div style={{ fontSize: 12, opacity: 0.8, marginTop: 3, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ background: 'rgba(255,255,255,0.15)', borderRadius: 6, padding: '2px 8px' }}>
+              <div style={{ fontSize: 12, opacity: 0.9, marginTop: 5, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 999, padding: '2px 10px', fontWeight: 600 }}>
                   {s.usn || '1SI24CI035'}
                 </span>
                 <span style={{ background: 'rgba(255,255,255,0.15)', borderRadius: 6, padding: '2px 8px' }}>

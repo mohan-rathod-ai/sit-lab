@@ -157,11 +157,17 @@ Be concise, helpful, and encouraging. Use markdown formatting. Answer in 2-4 par
   return (
     <div className="screen">
       {/* Header */}
-      <div className="animate-fade-up" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Focus</h1>
-        <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-          {completedPomodoros} sessions · {todayMinutes}min today
-        </p>
+      <div className="subpage-hero" style={{ background: 'radial-gradient(circle at 86% 35%, rgba(186, 230, 253, 0.45), transparent 46%), linear-gradient(142deg, #38BDF8 0%, #1D5CE5 58%, #1341B3 100%)' }}>
+        <div style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
+          <h1 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.12 }}>
+            Focus Studio
+          </h1>
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
+            {completedPomodoros} sessions · {todayMinutes} min focused today
+          </p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/characters/focus.webp" alt="" aria-hidden="true" className="subpage-hero-mascot" draggable={false} />
       </div>
 
       {/* Mode selector */}

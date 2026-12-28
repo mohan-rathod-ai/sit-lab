@@ -98,25 +98,41 @@ export default function NotesPage() {
   return (
     <div className="screen">
       {/* Header */}
-      <div className="animate-fade-up" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Notes</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-            {data.notes.filter(n => n.category === 'homework').length} homework · {data.notes.length} total
+      <div
+        className="subpage-hero"
+        style={{
+          background:
+            'radial-gradient(circle at 86% 35%, rgba(186, 230, 253, 0.45), transparent 46%), linear-gradient(142deg, #4F7BFF 0%, #1D5CE5 58%, #1341B3 100%)',
+        }}
+      >
+        <div style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
+          <h1 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.12 }}>
+            Notes
+          </h1>
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
+            {data.notes.filter(n => n.category === 'homework').length} homework · {data.notes.length} total saved
           </p>
+          <div style={{ marginTop: 12 }}>
+            <button
+              id="add-note-btn"
+              onClick={() => setShowAdd(!showAdd)}
+              className="btn-coin"
+              style={{ padding: '7px 14px 7px 14px', fontSize: 12.5 }}
+            >
+              <Plus size={15} strokeWidth={2.6} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.2s' }} />
+              <span>{showAdd ? 'Close' : 'New Note'}</span>
+            </button>
+          </div>
         </div>
-        <button
-          id="add-note-btn"
-          onClick={() => setShowAdd(!showAdd)}
-          style={{
-            width: 42, height: 42, borderRadius: '50%',
-            background: 'var(--accent)', border: 'none',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', boxShadow: '0 4px 12px rgba(var(--accent-rgb),0.35)',
-          }}
-        >
-          <Plus size={20} color="white" strokeWidth={2.5} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.2s' }} />
-        </button>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/characters/calm.webp"
+          alt=""
+          aria-hidden="true"
+          className="subpage-hero-mascot"
+          style={{ height: 84, marginTop: -8, marginBottom: -6 }}
+          draggable={false}
+        />
       </div>
 
       {/* Add note form */}

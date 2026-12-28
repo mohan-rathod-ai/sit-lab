@@ -320,18 +320,19 @@ export function FloatingAIBot() {
           onClick={() => setIsOpen((o) => !o)}
           aria-label="Open AI Assistant"
           style={{
-            width: 58,
-            height: 58,
+            width: 64,
+            height: 64,
             borderRadius: '50%',
-            background: `linear-gradient(135deg, var(--accent) 0%, #A855F7 100%)`,
-            border: 'none',
+            background: 'linear-gradient(145deg, #60A5FA 0%, #1D5CE5 68%, #1341B3 100%)',
+            border: '3px solid #FFFFFF',
             cursor: 'pointer',
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-end',
             justifyContent: 'center',
-            boxShadow: '0 8px 32px rgba(var(--accent-rgb), 0.5), 0 2px 8px rgba(0,0,0,0.2)',
+            overflow: 'visible',
+            boxShadow: '0 12px 28px rgba(29, 92, 229, 0.45), 0 2px 8px rgba(15, 38, 102, 0.2)',
             transition: 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease',
-            transform: isOpen ? 'scale(0.9)' : 'scale(1)',
+            transform: isOpen ? 'scale(0.92)' : 'scale(1)',
             animation: isOpen ? 'none' : botCelebrating ? 'celebrate 0.6s ease' : 'float 4s ease-in-out infinite',
             willChange: 'transform',
             position: 'relative',
@@ -341,23 +342,38 @@ export function FloatingAIBot() {
           {confetti.map((p) => <ConfettiParticle key={p.id} piece={p} />)}
 
           {isOpen ? (
-            <X size={22} color="white" />
+            <span style={{ alignSelf: 'center', display: 'flex' }}>
+              <X size={24} color="white" strokeWidth={2.5} />
+            </span>
           ) : (
-            <span style={{ fontSize: 26, lineHeight: 1 }}>🤖</span>
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src="/characters/ai-buddy.webp"
+              alt="ClassFlow AI Buddy"
+              draggable={false}
+              style={{
+                width: 66,
+                height: 66,
+                objectFit: 'contain',
+                marginBottom: -2,
+                filter: 'drop-shadow(0 6px 8px rgba(9, 28, 86, 0.28))',
+                pointerEvents: 'none',
+              }}
+            />
           )}
 
-          {/* Unread dot */}
-          {!isOpen && messages.length > 0 && (
+          {/* Unread / Active dot */}
+          {!isOpen && (
             <div style={{
               position: 'absolute',
               top: 2,
               right: 2,
-              width: 12,
-              height: 12,
+              width: 13,
+              height: 13,
               borderRadius: '50%',
-              background: '#10B981',
+              background: messages.length > 0 ? '#FACC15' : '#22C55E',
               border: '2px solid white',
-              animation: 'ping 1.5s ease-in-out infinite',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
             }} />
           )}
         </button>
@@ -531,17 +547,30 @@ export function FloatingAIBot() {
               minHeight: 120,
             }}>
               {messages.length === 0 && (
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 40, marginBottom: 8, animation: 'float 3s ease-in-out infinite' }}>🤖</div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-                    Hey Mohan! Ready to help 🎓
+                <div style={{ textAlign: 'center', paddingTop: 4 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/characters/ai-buddy.webp"
+                    alt="ClassFlow Buddy"
+                    style={{
+                      width: 116,
+                      height: 116,
+                      objectFit: 'contain',
+                      margin: '0 auto 6px',
+                      display: 'block',
+                      filter: 'drop-shadow(0 12px 18px rgba(29, 92, 229, 0.22))',
+                      animation: 'float 3.5s ease-in-out infinite',
+                    }}
+                  />
+                  <div className="font-display" style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+                    Hey {data?.settings?.name?.split(' ')[0] || 'there'}! Ready to study?
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 16 }}>
-                    Ask me anything — study tips, concepts, schedules, or paste a URL!
+                  <div style={{ fontSize: 12.5, color: 'var(--text-tertiary)', marginBottom: 16 }}>
+                    Ask about faculty slots, subjects, study plans, or paste a link!
                   </div>
                   {!apiKey && (
-                    <div style={{ padding: '10px 14px', background: '#FEF3C7', borderRadius: 10, fontSize: 12, color: '#92400E', marginBottom: 12 }}>
-                      ⚠️ Set your OpenRouter API key in <strong>Profile → AI Assistant</strong> to enable AI
+                    <div style={{ padding: '10px 14px', background: '#FEF3C7', borderRadius: 14, fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+                      Set your OpenRouter API key in <strong>Profile → AI Assistant</strong> for full AI answers
                     </div>
                   )}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
@@ -550,12 +579,12 @@ export function FloatingAIBot() {
                         key={p}
                         onClick={() => sendMessage(p)}
                         style={{
-                          padding: '7px 12px',
+                          padding: '7px 13px',
                           borderRadius: 'var(--radius-pill)',
-                          background: 'rgba(var(--accent-rgb), 0.08)',
-                          border: '1px solid rgba(var(--accent-rgb), 0.2)',
+                          background: 'var(--bg-elevated)',
+                          border: '1.5px solid var(--border)',
                           color: 'var(--accent)',
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: 600,
                           cursor: 'pointer',
                           transition: 'all 0.2s ease',
@@ -572,24 +601,25 @@ export function FloatingAIBot() {
               {messages.map((msg, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end' }}>
                   {msg.role === 'assistant' && (
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent), #A855F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>
-                      🤖
+                    <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'linear-gradient(145deg, #60A5FA, #1D5CE5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, border: '1.5px solid #fff' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/characters/ai-buddy.webp" alt="" style={{ width: 30, height: 30, objectFit: 'contain' }} />
                     </div>
                   )}
                   <div style={{ maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div style={{
-                      padding: '10px 14px',
-                      borderRadius: msg.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+                      padding: '11px 15px',
+                      borderRadius: msg.role === 'user' ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                       background: msg.role === 'user'
-                        ? 'linear-gradient(135deg, var(--accent), #A855F7)'
+                        ? 'linear-gradient(135deg, #2D74FF, #1D5CE5)'
                         : 'var(--bg-base)',
                       color: msg.role === 'user' ? 'white' : 'var(--text-primary)',
-                      fontSize: 13,
-                      lineHeight: 1.6,
+                      fontSize: 13.5,
+                      lineHeight: 1.55,
                       border: msg.role === 'assistant' ? '1px solid var(--border)' : 'none',
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-word',
-                      boxShadow: msg.role === 'user' ? '0 4px 16px rgba(var(--accent-rgb), 0.3)' : 'var(--shadow-sm)',
+                      boxShadow: msg.role === 'user' ? '0 6px 18px rgba(29, 92, 229, 0.28)' : 'var(--shadow-sm)',
                       animation: 'fadeUp 0.3s ease both',
                     }}>
                       {msg.content}
@@ -603,15 +633,16 @@ export function FloatingAIBot() {
 
               {isLoading && (
                 <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent), #A855F7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>
-                    🤖
+                  <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'linear-gradient(145deg, #60A5FA, #1D5CE5)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', border: '1.5px solid #fff' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/characters/ai-buddy.webp" alt="" style={{ width: 30, height: 30, objectFit: 'contain' }} />
                   </div>
                   <div style={{
                     display: 'flex',
                     gap: 5,
                     padding: '12px 16px',
                     background: 'var(--bg-base)',
-                    borderRadius: '16px 16px 16px 4px',
+                    borderRadius: '18px 18px 18px 4px',
                     border: '1px solid var(--border)',
                     alignItems: 'center',
                   }}>
@@ -645,7 +676,7 @@ export function FloatingAIBot() {
             }}>
               {/* Sparkle */}
               <div style={{ flexShrink: 0 }}>
-                <Sparkles size={16} color="var(--accent)" style={{ opacity: 0.6 }} />
+                <Sparkles size={16} color="var(--accent)" style={{ opacity: 0.75 }} />
               </div>
 
               <input
@@ -662,7 +693,7 @@ export function FloatingAIBot() {
                   padding: '10px 16px',
                   fontSize: 14,
                   color: 'var(--text-primary)',
-                  fontFamily: 'Inter, sans-serif',
+                  fontFamily: 'var(--font-sans)',
                   outline: 'none',
                   transition: 'border-color 0.2s ease',
                 }}
@@ -679,7 +710,7 @@ export function FloatingAIBot() {
                   borderRadius: '50%',
                   background: isLoading || !input.trim()
                     ? 'var(--border)'
-                    : 'linear-gradient(135deg, var(--accent), #A855F7)',
+                    : 'linear-gradient(135deg, #2D74FF, #1D5CE5)',
                   border: 'none',
                   cursor: isLoading || !input.trim() ? 'not-allowed' : 'pointer',
                   display: 'flex',
@@ -687,7 +718,7 @@ export function FloatingAIBot() {
                   justifyContent: 'center',
                   flexShrink: 0,
                   transition: 'all 0.2s ease',
-                  boxShadow: isLoading || !input.trim() ? 'none' : '0 4px 16px rgba(var(--accent-rgb), 0.4)',
+                  boxShadow: isLoading || !input.trim() ? 'none' : '0 6px 18px rgba(29, 92, 229, 0.35)',
                 }}
               >
                 {isLoading

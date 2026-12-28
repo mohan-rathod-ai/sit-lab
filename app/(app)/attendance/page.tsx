@@ -166,13 +166,17 @@ Keep it concise, practical, and friendly.`;
   return (
     <div className="screen">
       {/* Header */}
-      <div className="animate-fade-up" style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-          Attendance Tracker
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-          AI-powered leave advisor & attendance predictor
-        </p>
+      <div className="subpage-hero" style={{ background: 'radial-gradient(circle at 86% 35%, rgba(167, 243, 208, 0.42), transparent 46%), linear-gradient(142deg, #1FA3D4 0%, #1D5CE5 58%, #1648B8 100%)' }}>
+        <div style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
+          <h1 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.12 }}>
+            Attendance Tracker
+          </h1>
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
+            Smart leave advisor &amp; attendance predictor
+          </p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/characters/streak.webp" alt="" aria-hidden="true" className="subpage-hero-mascot" draggable={false} />
       </div>
 
       {/* Overall stats hero */}

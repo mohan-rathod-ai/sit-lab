@@ -281,7 +281,7 @@ export default function ProfilePage() {
           {/* Dirty indicator */}
           {isDirty && (
             <div style={{ marginTop: 14, padding: '8px 12px', background: 'rgba(255,255,255,0.15)', borderRadius: 10, fontSize: 12, display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#FCD34D', animation: 'pulse-glow 1.5s ease-in-out infinite' }} />
+              <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#FCD34D' }} />
               Unsaved changes — tap Save below
             </div>
           )}

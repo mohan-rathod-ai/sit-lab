@@ -291,37 +291,12 @@ export function FloatingAIBot() {
           zIndex: 45,
         }}
       >
-        {/* Ripple rings */}
-        {!isOpen && (
-          <>
-            <div style={{
-              position: 'absolute',
-              inset: -8,
-              borderRadius: '50%',
-              border: '2px solid rgba(var(--accent-rgb), 0.4)',
-              animation: 'ripple 2.5s ease-out infinite',
-              willChange: 'transform, opacity',
-              pointerEvents: 'none',
-            }} />
-            <div style={{
-              position: 'absolute',
-              inset: -4,
-              borderRadius: '50%',
-              border: '1.5px solid rgba(var(--accent-rgb), 0.3)',
-              animation: 'ripple 2.5s ease-out infinite',
-              animationDelay: '0.7s',
-              willChange: 'transform, opacity',
-              pointerEvents: 'none',
-            }} />
-          </>
-        )}
-
         <button
           onClick={() => setIsOpen((o) => !o)}
           aria-label="Open AI Assistant"
           style={{
-            width: 64,
-            height: 64,
+            width: 62,
+            height: 62,
             borderRadius: '50%',
             background: 'linear-gradient(145deg, #60A5FA 0%, #1D5CE5 68%, #1341B3 100%)',
             border: '3px solid #FFFFFF',
@@ -330,11 +305,10 @@ export function FloatingAIBot() {
             alignItems: 'flex-end',
             justifyContent: 'center',
             overflow: 'visible',
-            boxShadow: '0 12px 28px rgba(29, 92, 229, 0.45), 0 2px 8px rgba(15, 38, 102, 0.2)',
-            transition: 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease',
+            boxShadow: '0 10px 24px rgba(29, 92, 229, 0.36), 0 2px 6px rgba(15, 38, 102, 0.16)',
+            transition: 'transform 0.25s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s ease',
             transform: isOpen ? 'scale(0.92)' : 'scale(1)',
-            animation: isOpen ? 'none' : botCelebrating ? 'celebrate 0.6s ease' : 'float 4s ease-in-out infinite',
-            willChange: 'transform',
+            animation: !isOpen && botCelebrating ? 'celebrate 0.6s ease' : 'none',
             position: 'relative',
           }}
         >
@@ -426,27 +400,28 @@ export function FloatingAIBot() {
               borderBottom: '1px solid var(--border)',
             }}>
               <div style={{
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--accent), #A855F7)',
+                background: 'linear-gradient(145deg, #60A5FA 0%, #1D5CE5 100%)',
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-end',
                 justifyContent: 'center',
-                fontSize: 22,
-                boxShadow: '0 4px 16px rgba(var(--accent-rgb), 0.4)',
-                animation: 'float-gentle 3s ease-in-out infinite',
+                overflow: 'hidden',
+                border: '2px solid #FFFFFF',
+                boxShadow: '0 6px 16px rgba(29, 92, 229, 0.28)',
                 flexShrink: 0,
               }}>
-                🤖
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/characters/ai-buddy.webp" alt="ClassFlow Buddy" style={{ width: 46, height: 46, objectFit: 'contain' }} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>
-                  ClassFlow AI
+                <div className="font-display" style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  ClassFlow Buddy
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
-                  {apiKey ? 'Ready to help · Browser & Chat' : 'Set API key in Profile'}
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
+                  {apiKey ? 'Ready to help · Chat & Browse' : 'Set API key in Profile'}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
@@ -559,7 +534,6 @@ export function FloatingAIBot() {
                       margin: '0 auto 6px',
                       display: 'block',
                       filter: 'drop-shadow(0 12px 18px rgba(29, 92, 229, 0.22))',
-                      animation: 'float 3.5s ease-in-out infinite',
                     }}
                   />
                   <div className="font-display" style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>

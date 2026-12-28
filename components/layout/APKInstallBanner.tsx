@@ -148,17 +148,19 @@ export function APKInstallBanner() {
                 width: 64,
                 height: 64,
                 borderRadius: 18,
-                background: 'linear-gradient(135deg, #7C3AED 0%, #A855F7 60%, #EC4899 100%)',
+                background: 'linear-gradient(145deg, #60A5FA 0%, #1D5CE5 100%)',
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-end',
                 justifyContent: 'center',
-                fontSize: 32,
-                boxShadow: '0 8px 24px rgba(124,58,237,0.4)',
-                animation: confettiActive ? 'celebrate 0.6s ease' : 'float-gentle 3s ease-in-out infinite',
+                overflow: 'hidden',
+                border: '2px solid #FFFFFF',
+                boxShadow: '0 8px 20px rgba(29,92,229,0.32)',
+                animation: confettiActive ? 'celebrate 0.6s ease' : 'none',
                 flexShrink: 0,
               }}
             >
-              🎓
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/characters/ai-buddy.webp" alt="ClassFlow AI" style={{ width: 60, height: 60, objectFit: 'contain' }} />
             </div>
 
             <div>

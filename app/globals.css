@@ -625,7 +625,6 @@ body {
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 20px 26px rgba(9, 28, 86, 0.36));
-  animation: float-gentle 4.2s ease-in-out infinite;
   user-select: none;
   pointer-events: none;
 }
@@ -703,7 +702,6 @@ body {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  animation: float-gentle 4.5s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -1095,19 +1093,19 @@ body {
 }
 
 .animate-pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
+  animation: none;
 }
 
 .animate-pulse-glow-strong {
-  animation: pulse-glow-strong 1.8s ease-in-out infinite;
+  animation: none;
 }
 
 .animate-float {
-  animation: float 3s ease-in-out infinite;
+  animation: none;
 }
 
 .animate-float-gentle {
-  animation: float-gentle 2.5s ease-in-out infinite;
+  animation: none;
 }
 
 .animate-celebrate {
@@ -1447,8 +1445,7 @@ select.input {
 
 .empty-state-icon {
   font-size: 48px;
-  opacity: 0.6;
-  animation: float-gentle 3s ease-in-out infinite;
+  opacity: 0.72;
 }
 
 .empty-state-title {
@@ -1557,11 +1554,9 @@ select.input {
 .sticker-lg  { font-size: 52px; }
 .sticker-xl  { font-size: 72px; }
 
-.sticker-float { animation: float-big 4s ease-in-out infinite; }
-.sticker-wiggle { animation: wiggle 1.5s ease-in-out infinite; }
-.sticker-bounce {
-  animation: bounce-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both, float-gentle 3s 0.5s ease-in-out infinite;
-}
+.sticker-float { animation: none; }
+.sticker-wiggle { animation: none; }
+.sticker-bounce { animation: none; }
 
 /* Notification bell animation */
 .bell-ring { animation: bell-ring 1s cubic-bezier(0.4, 0, 0.2, 1) both; }
@@ -1571,8 +1566,7 @@ select.input {
 
 /* Glow card */
 .card-glow {
-  animation: glow-pulse 3s ease-in-out infinite;
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.25);
 }
 
 /* Weekend / holiday full-screen sticker banner */

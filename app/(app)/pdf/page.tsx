@@ -270,7 +270,7 @@ ${pdfText.slice(0, 4000)}`;
             marginBottom: 24,
           }}
         >
-          <div style={{ fontSize: 56, marginBottom: 16, animation: 'float-gentle 2.5s ease-in-out infinite' }}>📄</div>
+          <div style={{ fontSize: 56, marginBottom: 16 }}>📄</div>
           <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent)', marginBottom: 8 }}>
             Drop PDF here or tap to upload
           </div>

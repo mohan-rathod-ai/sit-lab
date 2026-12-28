@@ -68,7 +68,6 @@ export function NextClassCard({ nextClass, currentClass }: NextClassCardProps) {
               height: 'auto',
               objectFit: 'contain',
               filter: 'drop-shadow(0 16px 22px rgba(29, 92, 229, 0.22))',
-              animation: 'float-gentle 4.2s ease-in-out infinite',
             }}
           />
           <span

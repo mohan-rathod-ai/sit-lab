@@ -390,7 +390,7 @@ export default function SchedulePage() {
               background: 'linear-gradient(145deg, rgba(var(--accent-rgb),0.06), rgba(168,85,247,0.04))',
               borderRadius: 'var(--radius-xl)', border: '1px solid rgba(var(--accent-rgb),0.1)',
             }}>
-              <div style={{ fontSize: 56, marginBottom: 16, animation: 'float-big 3s ease-in-out infinite' }}>🎉</div>
+              <div style={{ fontSize: 56, marginBottom: 16 }}>🎉</div>
               <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>Free day!</div>
               <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
                 {isTodaySunday && selectedDay === 1
@@ -399,7 +399,7 @@ export default function SchedulePage() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'center', gap: 8, fontSize: 28, marginBottom: 16 }}>
                 {['😎','🏃','☕','📚','🎮'].map((s,i) => (
-                  <span key={i} style={{ animation: `float-gentle ${2+i*0.4}s ${i*0.15}s ease-in-out infinite` }}>{s}</span>
+                  <span key={i}>{s}</span>
                 ))}
               </div>
               {canEdit(userRole) && (

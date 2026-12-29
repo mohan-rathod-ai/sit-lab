@@ -16,6 +16,7 @@ import {
   Database,
   Cloud,
   Shield,
+  ShieldCheck,
   UserCog,
   HelpCircle,
   Bug,
@@ -107,6 +108,14 @@ const SECTIONS: SettingsSection[] = [
         icon: Bot,
         bg: '#E0F2FE',
         color: '#0284C7',
+      },
+      {
+        href: '/profile/permissions',
+        label: 'Buddy AI Permissions',
+        subtitle: 'Tool access, memory, action history & undo',
+        icon: ShieldCheck,
+        bg: '#DBEAFE',
+        color: '#1D5CE5',
       },
       {
         href: '/profile/notifications',

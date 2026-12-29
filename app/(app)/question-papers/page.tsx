@@ -31,6 +31,15 @@ import {
 import { CompactHeader } from '@/components/ui/CompactHeader';
 import { useApp } from '@/lib/app-context';
 import { runAIAnalysis } from '@/lib/ai-client';
+import {
+  readLibraryBookmarkIds,
+  recordRecentLibraryItem,
+  toggleLibraryBookmarkId,
+  type LibraryItem,
+  type LibrarySearchResponse,
+} from '@/lib/library-types';
+import { LibraryDocumentCard } from '@/components/library/LibraryDocumentCard';
+import { LibraryAskBuddySheet } from '@/components/library/LibraryAskBuddySheet';
 
 type ViewMode = 'browse' | 'list' | 'bookmarks';
 
@@ -94,6 +103,34 @@ function QuestionPapersContent() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
   const handledDeepLinkRef = useRef<string | null>(null);
+
+  // Academic Library question papers (separate source, never duplicated into question_papers table)
+  const [libraryPapers, setLibraryPapers] = useState<LibraryItem[]>([]);
+  const [libraryConfigured, setLibraryConfigured] = useState(false);
+  const [libraryBookmarkIds, setLibraryBookmarkIds] = useState<string[]>(() =>
+    readLibraryBookmarkIds()
+  );
+  const [askLibraryItem, setAskLibraryItem] = useState<LibraryItem | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/library/search?category=question_paper&pageSize=12', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as LibrarySearchResponse;
+      })
+      .then((payload) => {
+        if (cancelled || !payload) return;
+        setLibraryConfigured(Boolean(payload.configured));
+        setLibraryPapers(Array.isArray(payload.items) ? payload.items : []);
+      })
+      .catch(() => {
+        // Non-blocking integration — silently keep primary question papers catalogue intact
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -643,6 +680,88 @@ function QuestionPapersContent() {
           </div>
         )}
       </main>
+
+      {/* Academic Library Question Papers (live Google Drive metadata, not duplicated) */}
+      <section
+        aria-label="Academic Library question papers"
+        style={{
+          marginTop: 22,
+          paddingTop: 16,
+          borderTop: '1px solid var(--border)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            marginBottom: 10,
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <h2
+              className="font-display"
+              style={{
+                fontSize: 15,
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                margin: 0,
+              }}
+            >
+              Academic Library Question Papers
+            </h2>
+            <p style={{ fontSize: 12, color: 'var(--text-tertiary)', margin: '2px 0 0' }}>
+              {libraryPapers.length > 0
+                ? `${libraryPapers.length} synced from the SIT Lab Google Drive library`
+                : libraryConfigured
+                  ? 'No Drive papers classified yet — browse all folders in Library'
+                  : 'Browse Google Drive folders, papers, and study notes'}
+            </p>
+          </div>
+          <Link
+            href="/library?category=question_paper"
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'var(--accent)',
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            View in Library →
+          </Link>
+        </div>
+
+        {libraryPapers.length > 0 && (
+          <div className="qp-papers-grid">
+            {libraryPapers.map((item) => (
+              <LibraryDocumentCard
+                key={item.id}
+                item={item}
+                isBookmarked={libraryBookmarkIds.includes(item.id)}
+                onToggleBookmark={(target) => {
+                  const updated = toggleLibraryBookmarkId(target.id);
+                  setLibraryBookmarkIds(updated);
+                  showToast(
+                    updated.includes(target.id)
+                      ? 'Saved to Library bookmarks'
+                      : 'Removed from Library bookmarks'
+                  );
+                }}
+                onOpenDocument={(target) => recordRecentLibraryItem(target)}
+                onAskBuddy={(target) => setAskLibraryItem(target)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Ask Buddy AI Sheet for Academic Library Papers */}
+      <LibraryAskBuddySheet
+        item={askLibraryItem}
+        onClose={() => setAskLibraryItem(null)}
+      />
 
       {/* PDF Viewer Modal */}
       <PDFViewerModal paper={viewerPaper} onClose={() => setViewerPaper(null)} />

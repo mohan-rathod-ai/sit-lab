@@ -20,6 +20,7 @@ import {
   Bell,
   Lock,
   Loader2,
+  FolderOpen,
 } from 'lucide-react';
 import { getAdminAuthClient } from '@/lib/supabase-auth-client';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -338,6 +339,26 @@ export default function BuddyAdminConsolePage() {
             {BRAND.assistantName} knowledge base, sync, prompts &amp; moderation
           </p>
         </div>
+        <Link
+          href="/admin/library"
+          style={{
+            height: 34,
+            padding: '0 10px',
+            borderRadius: 10,
+            border: '1px solid var(--border)',
+            background: 'var(--bg-surface)',
+            color: 'var(--accent)',
+            fontSize: 12,
+            fontWeight: 600,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            textDecoration: 'none',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <FolderOpen size={13} /> Library Console
+        </Link>
         {token && (
           <button
             type="button"

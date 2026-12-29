@@ -217,14 +217,27 @@ export async function recordBuddyUsage(params: {
   }
 }
 
+export interface OpenRouterToolCall {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
 export interface OpenRouterMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: 'system' | 'user' | 'assistant' | 'tool';
   content:
     | string
+    | null
     | Array<
         | { type: 'text'; text: string }
         | { type: 'image_url'; image_url: { url: string } }
       >;
+  tool_calls?: OpenRouterToolCall[];
+  tool_call_id?: string;
+  name?: string;
 }
 
 export async function callOpenRouterCompletion(params: {
@@ -236,10 +249,13 @@ export async function callOpenRouterCompletion(params: {
   stream?: boolean;
   useWebPlugin?: boolean;
   referer?: string;
+  tools?: Array<{ type: 'function'; function: { name: string; description: string; parameters: Record<string, unknown> } }>;
+  toolChoice?: 'auto' | 'none';
 }): Promise<{
   ok: boolean;
   response?: Response;
   content?: string;
+  toolCalls?: OpenRouterToolCall[];
   usage?: { promptTokens: number; completionTokens: number };
   error?: string;
   status?: number;
@@ -260,6 +276,11 @@ export async function callOpenRouterCompletion(params: {
       temperature: params.temperature ?? 0.55,
       stream: Boolean(params.stream),
     };
+
+    if (params.tools && params.tools.length > 0 && !params.stream) {
+      body.tools = params.tools;
+      body.tool_choice = params.toolChoice ?? 'auto';
+    }
 
     if (params.useWebPlugin) {
       body.plugins = [{ id: 'web', max_results: 4 }];
@@ -286,10 +307,18 @@ export async function callOpenRouterCompletion(params: {
     }
 
     const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content ?? 'No response from AI.';
+    const message = data?.choices?.[0]?.message;
+    const content = typeof message?.content === 'string' ? message.content : undefined;
+    const toolCalls = Array.isArray(message?.tool_calls)
+      ? (message.tool_calls as OpenRouterToolCall[]).filter(
+          (tc) => tc && tc.id && tc.function?.name && typeof tc.function?.arguments === 'string'
+        )
+      : undefined;
+
     return {
       ok: true,
-      content,
+      content: content ?? (toolCalls && toolCalls.length > 0 ? '' : 'No response from AI.'),
+      toolCalls,
       usage: {
         promptTokens: Number(data?.usage?.prompt_tokens ?? 0),
         completionTokens: Number(data?.usage?.completion_tokens ?? 0),

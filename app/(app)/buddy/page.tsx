@@ -23,6 +23,7 @@ import {
   X,
   Languages,
   Shield,
+  ShieldCheck,
   Sparkles,
   CheckCircle2,
   AlertCircle,
@@ -52,6 +53,29 @@ import {
 } from '@/lib/ai-client';
 import { BuddyMarkdown } from '@/components/buddy/BuddyMarkdown';
 import { VerificationBadge, CitationCards } from '@/components/buddy/VerificationBadge';
+import {
+  BuddyRichCards,
+  BuddyProposedActionCard,
+  type BuddyActionUiState,
+} from '@/components/buddy/BuddyRichCards';
+import {
+  modelSupportsToolCalling,
+  type BuddyProposedAction,
+  type BuddyStructuredCard,
+} from '@/lib/buddy-agent-registry';
+import {
+  loadBuddyActivity,
+  loadBuddyMemory,
+  loadBuddyPermissions,
+  saveBuddyMemory,
+} from '@/lib/buddy-permissions';
+import {
+  executeBuddyClientAction,
+  undoBuddyActivity,
+  type BuddyAppMutators,
+} from '@/lib/buddy-client-actions';
+import { extractMentionedSubjectCode } from '@/lib/buddy-agent-engine';
+import { DEFAULT_SETTINGS } from '@/lib/store';
 import type { MinimizedStudentSnapshot } from '@/lib/buddy-tools';
 
 const CONVERSATIONS_KEY = 'sitlab_buddy_conversations_v1';
@@ -66,6 +90,10 @@ interface BuddyMessageItem {
   citations?: CitationItem[];
   toolsUsed?: string[];
   pendingActions?: PendingToolAction[];
+  actionStates?: BuddyActionUiState[];
+  structuredCards?: BuddyStructuredCard[];
+  partialFailures?: string[];
+  agentMode?: 'tool_calling' | 'intent_router';
   modelUsed?: string;
   note?: string;
   isError?: boolean;
@@ -126,7 +154,8 @@ function createInitialConversation(): BuddyConversation {
 }
 
 export default function BuddyAIPage() {
-  const { data, addNote, addTask } = useApp();
+  const app = useApp();
+  const { data, addNote, addTask } = app;
   const [conversations, setConversations] = useState<BuddyConversation[]>(() => {
     const loaded = loadConversations();
     return loaded.length > 0 ? loaded : [createInitialConversation()];
@@ -206,8 +235,32 @@ export default function BuddyAIPage() {
     };
   }, []);
 
+  const appMutators = useMemo<BuddyAppMutators>(
+    () => ({
+      data: app.data,
+      addTask: app.addTask,
+      updateTask: app.updateTask,
+      completeTask: app.completeTask,
+      deleteTask: app.deleteTask,
+      addNote: app.addNote,
+      updateNote: app.updateNote,
+      deleteNote: app.deleteNote,
+      addAttendance: app.addAttendance,
+      setSubjectAttendanceTotal: app.setSubjectAttendanceTotal,
+      removeSubjectAttendanceTotal: app.removeSubjectAttendanceTotal,
+      setCgpaSemesters: app.setCgpaSemesters,
+      updateSettings: app.updateSettings,
+      addFlashcard: app.addFlashcard,
+      deleteFlashcard: app.deleteFlashcard,
+      addStudySession: app.addStudySession,
+      importAllData: app.importAllData,
+    }),
+    [app]
+  );
+
   const minimizedStudentContext = useMemo<MinimizedStudentSnapshot>(() => {
     const firstName = (data.settings.name || '').trim().split(/\s+/)[0] || undefined;
+    const memory = loadBuddyMemory();
     return {
       firstName,
       department: data.settings.department || undefined,
@@ -215,13 +268,24 @@ export default function BuddyAIPage() {
       section: data.settings.section || undefined,
       group: data.settings.group || undefined,
       targetAttendance: data.settings.targetAttendance,
-      timetable: data.timetable.slice(0, 40),
-      pendingTasks: data.tasks.filter((t) => t.status === 'pending').slice(0, 16),
-      exams: data.exams.slice(0, 12),
-      pinnedNotes: data.notes.filter((n) => n.isPinned).slice(0, 5),
-      syllabusModules: data.syllabusModules.slice(0, 25),
+      lowAttendanceAlertThreshold: data.settings.lowAttendanceAlertThreshold,
+      focusDurationMinutes: data.settings.focusDurationMinutes,
+      theme: data.settings.theme,
+      notificationsEnabled: data.settings.notificationsEnabled,
+      classReminderMinutes: data.settings.classReminderMinutes,
+      timetable: data.timetable.slice(0, 50),
+      pendingTasks: data.tasks.filter((t) => t.status === 'pending').slice(0, 25),
+      allTasks: data.tasks.slice(0, 60),
+      exams: data.exams.slice(0, 20),
+      pinnedNotes: data.notes.filter((n) => n.isPinned).slice(0, 10),
+      notes: data.notes.slice(0, 30),
+      syllabusModules: data.syllabusModules.slice(0, 40),
       attendanceTotals: data.attendanceTotals,
+      attendanceRecords: data.attendance.slice(0, 120),
       cgpaSemesters: data.cgpaSemesters,
+      customSubjects: data.customSubjects,
+      studySessionCount: data.studySessions.length,
+      lastSubjectId: memory.enabled ? memory.lastSubjectId : undefined,
     };
   }, [data]);
 
@@ -341,20 +405,51 @@ export default function BuddyAIPage() {
       updateActiveMessages((prev) => [...prev, userMsg, placeholder], text);
       setIsLoading(true);
 
+      const activeModel = data.settings.aiModel || DEFAULT_SETTINGS.aiModel || 'openai/gpt-4o';
+      const shouldUseToolCalling = modelSupportsToolCalling(activeModel);
+      const permissions = loadBuddyPermissions();
+      const mentionedSubj = extractMentionedSubjectCode(text, data.customSubjects);
+      if (mentionedSubj) {
+        const mem = loadBuddyMemory();
+        if (mem.enabled) {
+          saveBuddyMemory({ ...mem, lastSubjectId: mentionedSubj.id });
+        }
+      }
+
+      const buildInitialActionStates = (proposed?: BuddyProposedAction[]): BuddyActionUiState[] => {
+        if (!proposed || proposed.length === 0) return [];
+        return proposed.map((act) => {
+          if (!act.confirmationRequired) {
+            const execRes = executeBuddyClientAction(act, appMutators, permissions, {
+              userConfirmed: false,
+            });
+            if (execRes.ok && act.toolName === 'change_language' && typeof act.payload.language === 'string') {
+              setLanguage(act.payload.language as BuddyLanguage);
+            }
+            return {
+              action: { ...act, status: execRes.ok ? 'confirmed' : 'pending' },
+              result: execRes,
+            };
+          }
+          return { action: act };
+        });
+      };
+
       const controller = new AbortController();
       abortRef.current = controller;
 
       try {
         const res = await sendBuddyMessage({
           apiKey: data.settings.aiApiKey,
-          model: data.settings.aiModel || undefined,
+          model: activeModel,
           messages: historyForApi,
           mode: effectiveMode,
           language,
           studentContext: minimizedStudentContext,
+          permissions,
           attachmentText: attachedDocText || undefined,
           imageDataUrl: attachedImg || undefined,
-          stream: true,
+          stream: !shouldUseToolCalling,
           signal: controller.signal,
           onMeta: (meta) => {
             updateActiveMessages((prev) =>
@@ -366,6 +461,9 @@ export default function BuddyAIPage() {
                       citations: meta.citations,
                       toolsUsed: meta.toolsUsed,
                       pendingActions: meta.pendingActions,
+                      structuredCards: meta.structuredCards,
+                      partialFailures: meta.partialFailures,
+                      agentMode: meta.agentMode,
                       modelUsed: meta.modelUsed,
                       note: meta.note,
                     }
@@ -395,6 +493,7 @@ export default function BuddyAIPage() {
             )
           );
         } else {
+          const initialActionStates = buildInitialActionStates(res.proposedActions);
           updateActiveMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -405,6 +504,10 @@ export default function BuddyAIPage() {
                     citations: res.citations ?? m.citations,
                     toolsUsed: res.toolsUsed ?? m.toolsUsed,
                     pendingActions: res.pendingActions ?? m.pendingActions,
+                    actionStates: initialActionStates.length > 0 ? initialActionStates : m.actionStates,
+                    structuredCards: res.structuredCards ?? m.structuredCards,
+                    partialFailures: res.partialFailures ?? m.partialFailures,
+                    agentMode: res.agentMode ?? m.agentMode,
                     modelUsed: res.modelUsed ?? m.modelUsed,
                     note: res.note ?? m.note,
                     streaming: false,
@@ -445,6 +548,8 @@ export default function BuddyAIPage() {
       attachmentLabel,
       data.settings.aiApiKey,
       data.settings.aiModel,
+      data.customSubjects,
+      appMutators,
       minimizedStudentContext,
       updateActiveMessages,
     ]
@@ -611,6 +716,115 @@ export default function BuddyAIPage() {
     );
   };
 
+  const handleProposedAction = (msgId: string, actionId: string, approve: boolean) => {
+    const permissions = loadBuddyPermissions();
+    updateActiveMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== msgId) return m;
+        return {
+          ...m,
+          actionStates: (m.actionStates ?? []).map((st) => {
+            if (st.action.id !== actionId) return st;
+            if (!approve) {
+              return { ...st, action: { ...st.action, status: 'cancelled' } };
+            }
+            const res = executeBuddyClientAction(st.action, appMutators, permissions, {
+              userConfirmed: true,
+            });
+            if (res.ok && st.action.toolName === 'change_language' && typeof st.action.payload.language === 'string') {
+              setLanguage(st.action.payload.language as BuddyLanguage);
+            }
+            showToast(res.ok ? res.message : 'Action blocked or failed');
+            return {
+              action: { ...st.action, status: res.ok ? 'confirmed' : 'pending' },
+              result: res,
+            };
+          }),
+        };
+      })
+    );
+  };
+
+  const handleUndoAction = (msgId: string, actionId: string, activityId?: string) => {
+    if (!activityId) return;
+    const entry = loadBuddyActivity().find((e) => e.id === activityId);
+    if (!entry?.undoSnapshot) {
+      showToast('Undo snapshot no longer available');
+      return;
+    }
+    const res = undoBuddyActivity(entry.id, entry.undoSnapshot, appMutators);
+    showToast(res.message);
+    if (res.ok) {
+      updateActiveMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? {
+                ...m,
+                actionStates: (m.actionStates ?? []).map((st) =>
+                  st.action.id === actionId ? { ...st, undone: true } : st
+                ),
+              }
+            : m
+        )
+      );
+    }
+  };
+
+  const handleCardCompleteTask = useCallback((taskId: string, title: string) => {
+    const permissions = loadBuddyPermissions();
+    const synth: BuddyProposedAction = {
+      id: `card_done_${taskId}`,
+      toolName: 'complete_task',
+      domain: 'tasks',
+      summary: `Complete "${title}"`,
+      confirmationRequired: false,
+      payload: { taskId, title },
+      status: 'pending',
+    };
+    const res = executeBuddyClientAction(synth, appMutators, permissions, { userConfirmed: true });
+    showToast(res.message);
+  }, [appMutators, showToast]);
+
+  const handleDisambiguate = useCallback((
+    msgId: string,
+    actionKind: 'complete_task' | 'reopen_task' | 'update_task' | 'delete_task',
+    taskId: string,
+    label: string
+  ) => {
+    const action: BuddyProposedAction = {
+      id: `disambig_${actionKind}_${taskId}`,
+      toolName: actionKind,
+      domain: 'tasks',
+      summary: `${actionKind.replace('_', ' ')}: "${label}"`,
+      confirmationRequired: actionKind === 'delete_task',
+      payload: { taskId, title: label },
+      status: 'pending',
+    };
+    if (!action.confirmationRequired) {
+      const permissions = loadBuddyPermissions();
+      const res = executeBuddyClientAction(action, appMutators, permissions, { userConfirmed: true });
+      showToast(res.message);
+      updateActiveMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? {
+                ...m,
+                actionStates: [...(m.actionStates ?? []), { action: { ...action, status: res.ok ? 'confirmed' : 'pending' }, result: res }],
+              }
+            : m
+        )
+      );
+    } else {
+      updateActiveMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? { ...m, actionStates: [...(m.actionStates ?? []), { action }] }
+            : m
+        )
+      );
+    }
+  }, [appMutators, showToast, updateActiveMessages]);
+
   const handleFeedback = async (msg: BuddyMessageItem, rating: 'up' | 'down') => {
     updateActiveMessages((prev) =>
       prev.map((m) => (m.id === msg.id ? { ...m, feedback: rating } : m))
@@ -745,6 +959,26 @@ export default function BuddyAIPage() {
             {BRAND.productName} · by {BRAND.developerName}
           </div>
         </div>
+
+        <Link
+          href="/profile/permissions"
+          aria-label="Buddy AI permissions"
+          title="Buddy AI Permissions & Undo History"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 10,
+            border: '1px solid var(--border)',
+            background: 'var(--bg-elevated)',
+            color: 'var(--text-secondary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          <ShieldCheck size={15} />
+        </Link>
 
         <button
           type="button"
@@ -1064,7 +1298,41 @@ export default function BuddyAIPage() {
                   </div>
                 )}
 
-                {/* Pending confirmation-gated tool actions */}
+                {msg.partialFailures && msg.partialFailures.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: '7px 10px',
+                      borderRadius: 9,
+                      background: 'rgba(245,158,11,0.1)',
+                      border: '1px solid rgba(245,158,11,0.28)',
+                      fontSize: 11,
+                      color: '#B45309',
+                    }}
+                  >
+                    <strong>Partial source status:</strong> {msg.partialFailures.join(' · ')}
+                  </div>
+                )}
+
+                <BuddyRichCards
+                  cards={msg.structuredCards}
+                  onCompleteTask={handleCardCompleteTask}
+                  onDisambiguate={(kind, taskId, label) =>
+                    handleDisambiguate(msg.id, kind, taskId, label)
+                  }
+                />
+
+                {msg.actionStates?.map((st) => (
+                  <BuddyProposedActionCard
+                    key={st.action.id}
+                    state={st}
+                    onConfirm={() => handleProposedAction(msg.id, st.action.id, true)}
+                    onCancel={() => handleProposedAction(msg.id, st.action.id, false)}
+                    onUndo={() => handleUndoAction(msg.id, st.action.id, st.result?.activityId)}
+                  />
+                ))}
+
+                {/* Legacy pending confirmation-gated tool actions */}
                 {msg.pendingActions?.map((action) => (
                   <div
                     key={action.id}

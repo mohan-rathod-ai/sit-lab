@@ -10,6 +10,8 @@ import type {
   VerificationBadgeId,
 } from './buddy-constants';
 import type { MinimizedStudentSnapshot } from './buddy-tools';
+import type { BuddyProposedAction, BuddyStructuredCard } from './buddy-agent-registry';
+import type { BuddyPermissionsMap } from './buddy-permissions';
 
 export const FREE_FALLBACKS = [
   'meta-llama/llama-3.2-3b-instruct:free',
@@ -33,6 +35,10 @@ export interface BuddyStreamMeta {
   citations?: CitationItem[];
   toolsUsed?: string[];
   pendingActions?: PendingToolAction[];
+  proposedActions?: BuddyProposedAction[];
+  structuredCards?: BuddyStructuredCard[];
+  partialFailures?: string[];
+  agentMode?: 'tool_calling' | 'intent_router';
 }
 
 export interface AIResponse extends BuddyStreamMeta {
@@ -75,7 +81,9 @@ export async function sendBuddyMessage(params: {
   mode?: BuddyModeId;
   language?: BuddyLanguage;
   studentContext?: MinimizedStudentSnapshot;
+  permissions?: BuddyPermissionsMap;
   attachmentText?: string;
+  libraryFileId?: string;
   imageDataUrl?: string;
   stream?: boolean;
   onMeta?: (meta: BuddyStreamMeta) => void;
@@ -96,7 +104,9 @@ export async function sendBuddyMessage(params: {
         mode: params.mode || 'campus',
         language: params.language || 'auto',
         studentContext: params.studentContext,
+        permissions: params.permissions,
         attachmentText: params.attachmentText,
+        libraryFileId: params.libraryFileId,
         imageDataUrl: params.imageDataUrl,
         stream: wantStream,
       }),
@@ -147,6 +157,10 @@ export async function sendBuddyMessage(params: {
                 citations: Array.isArray(parsed.citations) ? parsed.citations : [],
                 toolsUsed: Array.isArray(parsed.toolsUsed) ? parsed.toolsUsed : [],
                 pendingActions: Array.isArray(parsed.pendingActions) ? parsed.pendingActions : [],
+                proposedActions: Array.isArray(parsed.proposedActions) ? parsed.proposedActions : [],
+                structuredCards: Array.isArray(parsed.structuredCards) ? parsed.structuredCards : [],
+                partialFailures: Array.isArray(parsed.partialFailures) ? parsed.partialFailures : [],
+                agentMode: parsed.agentMode,
               };
               params.onMeta?.(meta);
             } else if (typeof parsed.delta === 'string') {
@@ -177,6 +191,10 @@ export async function sendBuddyMessage(params: {
       citations: data.citations ?? [],
       toolsUsed: data.toolsUsed ?? [],
       pendingActions: data.pendingActions ?? [],
+      proposedActions: data.proposedActions ?? [],
+      structuredCards: data.structuredCards ?? [],
+      partialFailures: data.partialFailures ?? [],
+      agentMode: data.agentMode,
       error: data.error,
     };
   } catch (err: unknown) {

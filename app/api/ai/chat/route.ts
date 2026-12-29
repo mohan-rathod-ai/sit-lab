@@ -27,32 +27,66 @@ import {
   recordBuddyUsage,
   type OpenRouterMessage,
 } from '@/lib/ai-provider';
-import { executeBuddyTools, type MinimizedStudentSnapshot } from '@/lib/buddy-tools';
+import { executeBuddyTools, executeNamedToolCall, type MinimizedStudentSnapshot } from '@/lib/buddy-tools';
+import {
+  buildOpenRouterToolDefinitions,
+  modelSupportsToolCalling,
+  type BuddyProposedAction,
+} from '@/lib/buddy-agent-registry';
+import { sanitizePermissionsMap } from '@/lib/buddy-permissions';
+import { extractDriveDocumentText, isValidDriveId } from '@/lib/google-drive-library';
 
 const VALID_MODES = new Set<string>(BUDDY_MODES.map((m) => m.id));
 const VALID_LANGS = new Set<string>(['auto', 'en', 'kn', 'hi', 'kn-en']);
+const MAX_AGENT_ROUNDS = 3;
+
+function dedupeActions(actions: BuddyProposedAction[]): BuddyProposedAction[] {
+  const seen = new Set<string>();
+  const out: BuddyProposedAction[] = [];
+  for (const act of actions) {
+    const key = act.idempotencyKey || `${act.toolName}:${JSON.stringify(act.payload)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(act);
+  }
+  return out;
+}
 
 function sanitizeStudentSnapshot(raw: unknown): MinimizedStudentSnapshot {
   if (!raw || typeof raw !== 'object') return {};
   const obj = raw as Record<string, unknown>;
   const safeStr = (v: unknown, max = 60) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
+  const safeNum = (v: unknown, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
   return {
     firstName: safeStr(obj.firstName, 40),
     department: safeStr(obj.department, 60),
     semester: safeStr(obj.semester, 20),
     section: safeStr(obj.section, 10),
     group: safeStr(obj.group, 10),
-    targetAttendance: typeof obj.targetAttendance === 'number' ? Math.min(100, Math.max(50, obj.targetAttendance)) : undefined,
-    timetable: Array.isArray(obj.timetable) ? obj.timetable.slice(0, 40) : undefined,
-    pendingTasks: Array.isArray(obj.pendingTasks) ? obj.pendingTasks.slice(0, 20) : undefined,
-    exams: Array.isArray(obj.exams) ? obj.exams.slice(0, 15) : undefined,
-    pinnedNotes: Array.isArray(obj.pinnedNotes) ? obj.pinnedNotes.slice(0, 8) : undefined,
-    syllabusModules: Array.isArray(obj.syllabusModules) ? obj.syllabusModules.slice(0, 30) : undefined,
+    admissionBatch: safeStr(obj.admissionBatch, 20),
+    targetAttendance: safeNum(obj.targetAttendance, 50, 100),
+    lowAttendanceAlertThreshold: safeNum(obj.lowAttendanceAlertThreshold, 50, 100),
+    focusDurationMinutes: safeNum(obj.focusDurationMinutes, 5, 180),
+    theme: safeStr(obj.theme, 16),
+    notificationsEnabled: typeof obj.notificationsEnabled === 'boolean' ? obj.notificationsEnabled : undefined,
+    classReminderMinutes: safeNum(obj.classReminderMinutes, 1, 120),
+    timetable: Array.isArray(obj.timetable) ? obj.timetable.slice(0, 50) : undefined,
+    pendingTasks: Array.isArray(obj.pendingTasks) ? obj.pendingTasks.slice(0, 25) : undefined,
+    allTasks: Array.isArray(obj.allTasks) ? obj.allTasks.slice(0, 60) : undefined,
+    exams: Array.isArray(obj.exams) ? obj.exams.slice(0, 20) : undefined,
+    pinnedNotes: Array.isArray(obj.pinnedNotes) ? obj.pinnedNotes.slice(0, 10) : undefined,
+    notes: Array.isArray(obj.notes) ? obj.notes.slice(0, 30) : undefined,
+    syllabusModules: Array.isArray(obj.syllabusModules) ? obj.syllabusModules.slice(0, 40) : undefined,
     attendanceTotals:
-      obj.attendanceTotals && typeof obj.attendanceTotals === 'object'
+      obj.attendanceTotals && typeof obj.attendanceTotals === 'object' && !Array.isArray(obj.attendanceTotals)
         ? (obj.attendanceTotals as MinimizedStudentSnapshot['attendanceTotals'])
         : undefined,
-    cgpaSemesters: Array.isArray(obj.cgpaSemesters) ? obj.cgpaSemesters.slice(0, 10) : undefined,
+    attendanceRecords: Array.isArray(obj.attendanceRecords) ? obj.attendanceRecords.slice(0, 120) : undefined,
+    cgpaSemesters: Array.isArray(obj.cgpaSemesters) ? obj.cgpaSemesters.slice(0, 12) : undefined,
+    customSubjects: Array.isArray(obj.customSubjects) ? obj.customSubjects.slice(0, 25) : undefined,
+    studySessionCount: safeNum(obj.studySessionCount, 0, 10000),
+    lastSubjectId: safeStr(obj.lastSubjectId, 24),
   };
 }
 
@@ -153,19 +187,55 @@ export async function POST(req: NextRequest) {
     }
 
     const studentSnapshot = sanitizeStudentSnapshot(body?.studentContext);
+    const permissions = sanitizePermissionsMap(body?.permissions);
     const toolBundle = await executeBuddyTools({
       query: latestUserMessage,
       mode,
       student: studentSnapshot,
+      permissions,
       apiKey: resolved.key,
     });
 
     const verificationBadge = chooseVerificationBadge(toolBundle);
 
-    const attachmentText =
+    let attachmentText =
       typeof body?.attachmentText === 'string' && body.attachmentText.trim()
         ? body.attachmentText.trim().slice(0, 5000)
         : undefined;
+
+    // Optional on-demand Academic Library document extraction (never fabricates unread content)
+    const libraryFileId = typeof body?.libraryFileId === 'string' ? body.libraryFileId.trim() : '';
+    if (libraryFileId && isValidDriveId(libraryFileId)) {
+      const extracted = await extractDriveDocumentText(libraryFileId);
+      if (extracted.ok && !extracted.isScannedOrEmpty && extracted.text) {
+        attachmentText = [
+          `Academic Library Document: "${extracted.title}" (${extracted.webViewLink})`,
+          extracted.pageCount ? `Total pages: ${extracted.pageCount}` : '',
+          'Cite exact [Page N] markers when referencing specific sections.',
+          extracted.text.slice(0, 12_000),
+          attachmentText || '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        toolBundle.citations.unshift({
+          id: `lib_doc_${extracted.fileId}`,
+          title: extracted.title,
+          url: extracted.webViewLink,
+          verificationStatus: 'local',
+          excerpt: extracted.pageCount ? `${extracted.pageCount} pages read on demand` : 'Document text read on demand',
+        });
+      } else {
+        return NextResponse.json(
+          {
+            error:
+              extracted.notice ||
+              extracted.error ||
+              'Unable to read this document automatically. Open it directly in Google Drive to inspect it.',
+          },
+          { status: 422, headers }
+        );
+      }
+    }
 
     const studentSummaryLines = [
       studentSnapshot.firstName ? `First name: ${studentSnapshot.firstName}` : '',
@@ -227,19 +297,104 @@ export async function POST(req: NextRequest) {
 
     const referer = resolveAppReferer(req);
 
-    let result = await callOpenRouterCompletion({
-      apiKey: resolved.key,
-      model: requestedModel,
-      messages: messagesForProvider,
-      maxTokens: cfg.maxTokens,
-      stream: wantStream,
-      useWebPlugin,
-      referer,
-    });
+    const canUseToolCalling = !wantStream && modelSupportsToolCalling(requestedModel);
+    const toolDefs = canUseToolCalling ? buildOpenRouterToolDefinitions() : undefined;
+    let agentMode: 'tool_calling' | 'intent_router' = 'intent_router';
     let modelUsed = requestedModel;
     let note: string | undefined;
+    let result: Awaited<ReturnType<typeof callOpenRouterCompletion>>;
 
     const isFallbackable = (status?: number) => !status || status === 404 || status === 503 || status === 429;
+
+    if (canUseToolCalling && toolDefs && toolDefs.length > 0) {
+      const loopMessages: OpenRouterMessage[] = [...messagesForProvider];
+      let latestRes = await callOpenRouterCompletion({
+        apiKey: resolved.key,
+        model: requestedModel,
+        messages: loopMessages,
+        maxTokens: cfg.maxTokens,
+        stream: false,
+        useWebPlugin,
+        referer,
+        tools: toolDefs,
+        toolChoice: 'auto',
+      });
+
+      if (latestRes.ok && latestRes.toolCalls && latestRes.toolCalls.length > 0) {
+        agentMode = 'tool_calling';
+        for (let round = 0; round < MAX_AGENT_ROUNDS; round++) {
+          const pendingCalls = latestRes.toolCalls ?? [];
+          if (pendingCalls.length === 0) break;
+
+          loopMessages.push({
+            role: 'assistant',
+            content: latestRes.content ?? null,
+            tool_calls: pendingCalls,
+          });
+
+          for (const call of pendingCalls.slice(0, 6)) {
+            const toolOut = await executeNamedToolCall({
+              name: call.function.name,
+              rawArgs: call.function.arguments || '{}',
+              student: studentSnapshot,
+              permissions,
+              apiKey: resolved.key,
+              bundle: toolBundle,
+            });
+            loopMessages.push({
+              role: 'tool',
+              tool_call_id: call.id,
+              name: call.function.name,
+              content: toolOut.output.slice(0, 3500),
+            });
+          }
+
+          latestRes = await callOpenRouterCompletion({
+            apiKey: resolved.key,
+            model: requestedModel,
+            messages: loopMessages,
+            maxTokens: cfg.maxTokens,
+            stream: false,
+            useWebPlugin: false,
+            referer,
+            tools: toolDefs,
+            toolChoice: round === MAX_AGENT_ROUNDS - 1 ? 'none' : 'auto',
+          });
+
+          if (!latestRes.ok || !latestRes.toolCalls || latestRes.toolCalls.length === 0) {
+            break;
+          }
+        }
+        result = latestRes;
+      } else if (!latestRes.ok && (latestRes.status === 400 || latestRes.status === 422)) {
+        // Fallback gracefully if upstream model rejects OpenRouter tools parameter
+        result = await callOpenRouterCompletion({
+          apiKey: resolved.key,
+          model: requestedModel,
+          messages: messagesForProvider,
+          maxTokens: cfg.maxTokens,
+          stream: false,
+          useWebPlugin,
+          referer,
+        });
+      } else {
+        result = latestRes;
+      }
+    } else {
+      result = await callOpenRouterCompletion({
+        apiKey: resolved.key,
+        model: requestedModel,
+        messages: messagesForProvider,
+        maxTokens: cfg.maxTokens,
+        stream: wantStream,
+        useWebPlugin,
+        referer,
+      });
+    }
+
+    // Deduplicate toolsUsed and proposedActions after any multi-round function calling
+    toolBundle.toolsUsed = Array.from(new Set(toolBundle.toolsUsed));
+    toolBundle.proposedActions = dedupeActions(toolBundle.proposedActions);
 
     if (!result.ok && isFreeModel && isFallbackable(result.status)) {
       for (const fallback of OPENROUTER_FREE_FALLBACKS.filter((m) => m !== requestedModel)) {
@@ -287,6 +442,10 @@ export async function POST(req: NextRequest) {
                 citations: toolBundle.citations,
                 toolsUsed: toolBundle.toolsUsed,
                 pendingActions: toolBundle.pendingActions,
+                proposedActions: toolBundle.proposedActions,
+                structuredCards: toolBundle.structuredCards,
+                partialFailures: toolBundle.partialFailures,
+                agentMode,
               })}\n\n`
             )
           );
@@ -378,6 +537,10 @@ export async function POST(req: NextRequest) {
           citations: toolBundle.citations,
           toolsUsed: toolBundle.toolsUsed,
           pendingActions: toolBundle.pendingActions,
+          proposedActions: toolBundle.proposedActions,
+          structuredCards: toolBundle.structuredCards,
+          partialFailures: toolBundle.partialFailures,
+          agentMode,
         },
         { headers }
       );

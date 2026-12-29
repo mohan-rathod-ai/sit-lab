@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Plus,
   Search,
@@ -17,6 +18,8 @@ import {
   Image as ImageIcon,
   X,
   Loader2,
+  FolderOpen,
+  Bookmark,
 } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
 import type { Note, NoteAttachment } from '@/lib/store';
@@ -24,6 +27,9 @@ import { SUBJECTS, type SubjectCode } from '@/lib/timetable-data';
 import { sendAIMessage } from '@/lib/ai-client';
 import { CompactHeader } from '@/components/ui/CompactHeader';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { AcademicLibraryView } from '@/components/library/AcademicLibraryView';
+
+type NotesTab = 'notes' | 'library' | 'bookmarks';
 
 const CATEGORIES: Array<{ id: Note['category'] | 'all' | 'favorites'; label: string }> = [
   { id: 'all', label: 'All' },
@@ -44,7 +50,22 @@ const CAT_COLORS: Record<Note['category'], string> = {
 const MAX_PDF_BYTES = 1_200_000;
 const MAX_IMG_BYTES = 800_000;
 
-export default function NotesPage() {
+function NotesPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: NotesTab =
+    tabParam === 'library' || tabParam === 'bookmarks' ? tabParam : 'notes';
+
+  const setActiveTab = (tab: NotesTab) => {
+    const params = new URLSearchParams();
+    if (tab !== 'notes') {
+      params.set('tab', tab);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/notes?${qs}` : '/notes', { scroll: false });
+  };
+
   const { data, isLoaded, addNote, updateNote, deleteNote, pinNote, toggleFavoriteNote } = useApp();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<Note['category'] | 'all' | 'favorites'>('all');
@@ -253,34 +274,131 @@ export default function NotesPage() {
   return (
     <div className="screen">
       <CompactHeader
-        eyebrow="Offline Study Library"
-        title="Notes"
-        subtitle={`${data.notes.length} saved · ${data.notes.filter((n) => n.isFavorite).length} favorites`}
+        eyebrow={activeTab === 'notes' ? 'Offline Study Library' : 'Google Drive Archive'}
+        title={
+          activeTab === 'library'
+            ? 'Academic Library'
+            : activeTab === 'bookmarks'
+              ? 'Bookmarked Resources'
+              : 'Notes'
+        }
+        subtitle={
+          activeTab === 'notes'
+            ? `${data.notes.length} saved · ${data.notes.filter((n) => n.isFavorite).length} favorites`
+            : activeTab === 'library'
+              ? 'Browse Drive folders, notes, labs & papers'
+              : 'Saved study resources from Academic Library'
+        }
         mascotSrc="/characters/study.webp"
         action={
-          <button
-            type="button"
-            onClick={openNew}
-            style={{
-              minHeight: 40,
-              padding: '0 13px',
-              borderRadius: 12,
-              background: '#FACC15',
-              color: '#1E293B',
-              border: 'none',
-              fontSize: 12.5,
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              cursor: 'pointer',
-            }}
-          >
-            <Plus size={15} /> New
-          </button>
+          activeTab === 'notes' ? (
+            <button
+              type="button"
+              onClick={openNew}
+              style={{
+                minHeight: 40,
+                padding: '0 13px',
+                borderRadius: 12,
+                background: '#FACC15',
+                color: '#1E293B',
+                border: 'none',
+                fontSize: 12.5,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={15} /> New
+            </button>
+          ) : (
+            <Link
+              href="/library"
+              style={{
+                minHeight: 40,
+                padding: '0 12px',
+                borderRadius: 12,
+                background: 'rgba(255,255,255,0.2)',
+                border: '1px solid rgba(255,255,255,0.32)',
+                color: '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <FolderOpen size={14} /> Full view
+            </Link>
+          )
         }
       />
 
+      {/* Segmented Tabs: My Notes | Academic Library | Bookmarks */}
+      <div
+        role="tablist"
+        aria-label="Notes and Library views"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gap: 4,
+          padding: 4,
+          borderRadius: 12,
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border)',
+          marginBottom: 14,
+        }}
+      >
+        {(
+          [
+            { id: 'notes' as const, label: 'My Notes', icon: FileText },
+            { id: 'library' as const, label: 'Academic Library', icon: FolderOpen },
+            { id: 'bookmarks' as const, label: 'Bookmarks', icon: Bookmark },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              style={{
+                minHeight: 38,
+                padding: '0 8px',
+                borderRadius: 9,
+                border: 'none',
+                background: isActive ? 'var(--accent)' : 'transparent',
+                color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                fontSize: 12,
+                fontWeight: isActive ? 700 : 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              <Icon size={14} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'library' && <AcademicLibraryView basePath="/notes" />}
+      {activeTab === 'bookmarks' && <AcademicLibraryView basePath="/notes" bookmarksOnly />}
+
+      {activeTab === 'notes' && (
+        <>
       {/* Search + Subject Filter */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <div
@@ -636,6 +754,8 @@ export default function NotesPage() {
           })}
         </div>
       )}
+        </>
+      )}
 
       {/* Note Editor Modal */}
       {editorOpen && (
@@ -883,5 +1003,21 @@ export default function NotesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function NotesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="screen">
+          <div className="skeleton" style={{ height: 100, borderRadius: 20, marginBottom: 12 }} />
+          <div className="skeleton" style={{ height: 44, borderRadius: 12, marginBottom: 12 }} />
+          <div className="skeleton" style={{ height: 140, borderRadius: 16 }} />
+        </div>
+      }
+    >
+      <NotesPageContent />
+    </Suspense>
   );
 }

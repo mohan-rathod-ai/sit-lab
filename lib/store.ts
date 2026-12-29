@@ -271,7 +271,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   notificationsEnabled: true,
   aiProvider: 'openrouter',
   aiApiKey: '',
-  aiModel: 'meta-llama/llama-3.2-3b-instruct:free',
+  aiModel: 'openai/gpt-4o',
   aiEndpoint: 'https://openrouter.ai/api/v1',
   aiBotPosition: 'right',
   theme: 'light',

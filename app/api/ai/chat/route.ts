@@ -4,6 +4,7 @@ import {
   getClientKey,
   getSameOriginHeaders,
   isServerOpenRouterConfigured,
+  resolveAppReferer,
   resolveOpenRouterKey,
   sanitizeModelId,
   validateChatMessages,
@@ -94,7 +95,16 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return NextResponse.json({ error: 'Invalid request payload.' }, { status: 400, headers });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400, headers });
+    }
 
     // Filter out any client-supplied 'system' role messages so prompt control stays strictly server-side
     const rawMessages = validateChatMessages(body?.messages);
@@ -215,6 +225,8 @@ export async function POST(req: NextRequest) {
     const isFreeModel = requestedModel.endsWith(':free');
     const useWebPlugin = cfg.enableWebSearch && toolBundle.toolsUsed.includes('search_official_website');
 
+    const referer = resolveAppReferer(req);
+
     let result = await callOpenRouterCompletion({
       apiKey: resolved.key,
       model: requestedModel,
@@ -222,6 +234,7 @@ export async function POST(req: NextRequest) {
       maxTokens: cfg.maxTokens,
       stream: wantStream,
       useWebPlugin,
+      referer,
     });
     let modelUsed = requestedModel;
     let note: string | undefined;
@@ -237,6 +250,7 @@ export async function POST(req: NextRequest) {
           maxTokens: cfg.maxTokens,
           stream: wantStream,
           useWebPlugin: false,
+          referer,
         });
         if (fb.ok) {
           result = fb;
@@ -371,21 +385,21 @@ export async function POST(req: NextRequest) {
 
     if (result.status === 401 || result.status === 403) {
       return NextResponse.json(
-        { error: 'Invalid or expired OpenRouter API key. Update it in Profile → AI Assistant.' },
+        { error: result.error || 'Invalid or expired OpenRouter API key. Update it in Profile -> AI Assistant.' },
         { status: 401, headers }
       );
     }
 
     if (isFreeModel && isFallbackable(result.status)) {
       return NextResponse.json(
-        { error: 'Buddy AI free models are busy right now. Please retry in a moment.' },
+        { error: 'Buddy AI free models are busy right now. Please retry in a moment or select openai/gpt-4o in Profile -> AI Assistant.' },
         { status: 503, headers }
       );
     }
 
     return NextResponse.json(
-      { error: `Buddy AI request failed: ${result.error || 'Unknown error'}` },
-      { status: result.status || 500, headers }
+      { error: result.error || 'Buddy AI request failed. Please try again.' },
+      { status: result.status && result.status >= 400 ? result.status : 500, headers }
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Server error';

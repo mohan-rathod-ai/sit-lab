@@ -66,10 +66,132 @@ export function getSameOriginHeaders(req: NextRequest): Record<string, string> {
   return headers;
 }
 
+// ── ByteString-safe HTTP header helpers ───────────────────────────────────────
+export function isByteStringSafe(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code > 255 || code < 0x20 || code === 0x7f) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function isPrintableAscii(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code > 0x7e) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function assertByteStringHeaders(headers: Record<string, string>): Record<string, string> {
+  const safe: Record<string, string> = {};
+  for (const [name, rawValue] of Object.entries(headers)) {
+    if (!isPrintableAscii(name) || !name.trim()) {
+      throw new Error(`Invalid HTTP header name detected: ${name}`);
+    }
+    if (!isByteStringSafe(rawValue)) {
+      throw new Error(`HTTP header "${name}" contains unsupported non-ASCII or control characters.`);
+    }
+    safe[name] = rawValue;
+  }
+  return safe;
+}
+
+function normalizeHttpOrigin(raw?: string | null): string | undefined {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
+    const origin = parsed.origin;
+    return isPrintableAscii(origin) && !/\s/.test(origin) ? origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function resolveAppReferer(req?: NextRequest | Request): string | undefined {
+  const envOrigin =
+    normalizeHttpOrigin(process.env.APP_URL) ||
+    normalizeHttpOrigin(process.env.NEXT_PUBLIC_APP_URL) ||
+    normalizeHttpOrigin(process.env.VERCEL_URL);
+  if (envOrigin) return envOrigin;
+
+  if (!req) return undefined;
+
+  const originHeader = normalizeHttpOrigin(req.headers.get('origin'));
+  if (originHeader) return originHeader;
+
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').split(',')[0].trim();
+  if (!host) return undefined;
+
+  const protoRaw = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const proto = protoRaw === 'http' || protoRaw === 'https'
+    ? protoRaw
+    : host.startsWith('localhost') || host.startsWith('127.0.0.1')
+      ? 'http'
+      : 'https';
+
+  return normalizeHttpOrigin(`${proto}://${host}`);
+}
+
+// ── Strict API key validation (trim outer whitespace only, never mutate) ──────
+export function validateApiKeyFormat(
+  raw: unknown,
+  options: { label: string; requiredPrefix?: string }
+): { ok: true; key: string } | { ok: false; error: string } {
+  if (typeof raw !== 'string') {
+    return { ok: false, error: `${options.label} is missing.` };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: `${options.label} is empty.` };
+  }
+  if (/\s/.test(trimmed)) {
+    return {
+      ok: false,
+      error: `${options.label} contains spaces or line breaks. Please paste the single-line key without extra whitespace.`,
+    };
+  }
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    if (code < 0x21 || code > 0x7e) {
+      return {
+        ok: false,
+        error: `${options.label} contains unsupported characters. Please copy the plain ASCII key directly from your provider dashboard.`,
+      };
+    }
+  }
+  if (trimmed.length < 10) {
+    return { ok: false, error: `${options.label} appears too short to be valid.` };
+  }
+  if (options.requiredPrefix && !trimmed.startsWith(options.requiredPrefix)) {
+    return {
+      ok: false,
+      error: `Invalid ${options.label} format. Keys should start with "${options.requiredPrefix}".`,
+    };
+  }
+  return { ok: true, key: trimmed };
+}
+
+export function validateOpenRouterKey(
+  raw: unknown,
+  sourceLabel: 'Server OPENROUTER_API_KEY' | 'Personal OpenRouter key'
+): { ok: true; key: string } | { ok: false; error: string } {
+  return validateApiKeyFormat(raw, { label: sourceLabel, requiredPrefix: 'sk-or-' });
+}
+
 // ── Server-first AI key resolution ────────────────────────────────────────────
 export function isServerOpenRouterConfigured(): boolean {
-  const key = process.env.OPENROUTER_API_KEY?.trim() ?? '';
-  return key.length > 10;
+  const raw = process.env.OPENROUTER_API_KEY;
+  if (!raw || !raw.trim()) return false;
+  return validateOpenRouterKey(raw, 'Server OPENROUTER_API_KEY').ok;
 }
 
 export function resolveOpenRouterKey(userApiKey?: unknown): {
@@ -77,29 +199,34 @@ export function resolveOpenRouterKey(userApiKey?: unknown): {
   source: 'server' | 'user' | 'none';
   error?: string;
 } {
-  const envKey = process.env.OPENROUTER_API_KEY?.trim() ?? '';
-  if (envKey.length > 10) {
-    return { key: envKey, source: 'server' };
-  }
-
-  const clientKey = typeof userApiKey === 'string' ? userApiKey.trim() : '';
-  if (!clientKey) {
+  const rawEnvKey = process.env.OPENROUTER_API_KEY;
+  if (typeof rawEnvKey === 'string' && rawEnvKey.trim().length > 0) {
+    const checkedEnv = validateOpenRouterKey(rawEnvKey, 'Server OPENROUTER_API_KEY');
+    if (checkedEnv.ok) {
+      return { key: checkedEnv.key, source: 'server' };
+    }
     return {
       key: null,
       source: 'none',
-      error: 'No AI key configured. Set OPENROUTER_API_KEY on the server or add an optional personal OpenRouter key in Profile → AI Assistant.',
+      error: `${checkedEnv.error} Please check the server environment configuration.`,
     };
   }
 
-  if (!clientKey.startsWith('sk-or-')) {
+  const clientRaw = typeof userApiKey === 'string' ? userApiKey.trim() : '';
+  if (!clientRaw) {
     return {
       key: null,
       source: 'none',
-      error: 'Invalid OpenRouter key format. Personal keys start with "sk-or-".',
+      error: 'No AI key configured. Set OPENROUTER_API_KEY on the server or add an optional personal OpenRouter key in Profile -> AI Assistant.',
     };
   }
 
-  return { key: clientKey, source: 'user' };
+  const checkedUser = validateOpenRouterKey(userApiKey, 'Personal OpenRouter key');
+  if (!checkedUser.ok) {
+    return { key: null, source: 'none', error: checkedUser.error };
+  }
+
+  return { key: checkedUser.key, source: 'user' };
 }
 
 // ── Chat payload validation ───────────────────────────────────────────────────

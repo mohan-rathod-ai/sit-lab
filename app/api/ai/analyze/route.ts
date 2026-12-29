@@ -3,9 +3,15 @@ import {
   checkRateLimit,
   getClientKey,
   getSameOriginHeaders,
+  resolveAppReferer,
   resolveOpenRouterKey,
   sanitizeModelId,
 } from '@/lib/server-security';
+import {
+  OPENROUTER_DEFAULT_MODEL,
+  buildOpenRouterHeaders,
+  formatOpenRouterError,
+} from '@/lib/ai-provider';
 
 export async function POST(req: NextRequest) {
   const headers = getSameOriginHeaders(req);
@@ -18,7 +24,17 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return NextResponse.json({ error: 'Invalid request payload.' }, { status: 400, headers });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400, headers });
+    }
+
     const resolved = resolveOpenRouterKey(body?.apiKey);
     if (!resolved.key) {
       return NextResponse.json({ error: resolved.error, needsKey: true }, { status: 401, headers });
@@ -36,14 +52,13 @@ export async function POST(req: NextRequest) {
         ? 'You generate concise college study flashcards. Return strictly valid JSON array: [{"front":"question","back":"clear concise answer"}] with 5 to 8 items.'
         : 'You are an exam strategist for engineering students. Analyze the listed question papers and syllabus context. Return clear, concise sections: 1. Likely Repeated Topics, 2. Syllabus Module Mapping (Modules 1-5), 3. High-Priority Revision Plan. Be honest that analysis is based on provided titles/metadata unless full question text is included.';
 
-    const chosenModel = sanitizeModelId(body?.model, 'meta-llama/llama-3.2-3b-instruct:free');
+    const chosenModel = sanitizeModelId(body?.model, OPENROUTER_DEFAULT_MODEL);
     const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resolved.key}`,
-        'Content-Type': 'application/json',
-        'X-Title': 'SIT Lab — Buddy AI Analyzer (Team Gorkodi)',
-      },
+      headers: buildOpenRouterHeaders({
+        apiKey: resolved.key,
+        referer: resolveAppReferer(req),
+      }),
       body: JSON.stringify({
         model: chosenModel,
         messages: [
@@ -57,8 +72,9 @@ export async function POST(req: NextRequest) {
     });
 
     if (!upstream.ok) {
+      const errText = await upstream.text();
       return NextResponse.json(
-        { error: `AI analysis failed (HTTP ${upstream.status}).` },
+        { error: formatOpenRouterError(upstream.status, errText) },
         { status: upstream.status, headers }
       );
     }
@@ -67,7 +83,12 @@ export async function POST(req: NextRequest) {
     const answer = data.choices?.[0]?.message?.content ?? '';
     return NextResponse.json({ content: answer, modelUsed: chosenModel, keySource: resolved.source }, { headers });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Analysis failed.';
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const message = isAbort
+      ? 'AI analysis timed out. Please try again.'
+      : err instanceof Error
+        ? err.message
+        : 'Analysis failed.';
     return NextResponse.json({ error: message }, { status: 500, headers });
   }
 }

@@ -7,10 +7,16 @@ import { checkServerAIStatus } from '@/lib/ai-client';
 import { SettingSubpageShell } from '@/components/ui/SettingSubpageShell';
 
 const MODELS = [
+  { id: 'openai/gpt-4o', label: 'GPT-4o (Recommended)' },
   { id: 'meta-llama/llama-3.2-3b-instruct:free', label: 'Llama 3.2 3B (Free)' },
+  { id: 'meta-llama/llama-3.1-8b-instruct:free', label: 'Llama 3.1 8B (Free)' },
   { id: 'google/gemma-3-4b-it:free', label: 'Gemma 3 4B (Free)' },
+  { id: 'google/gemma-2-9b-it:free', label: 'Gemma 2 9B (Free)' },
   { id: 'mistralai/mistral-7b-instruct:free', label: 'Mistral 7B (Free)' },
+  { id: 'mistralai/mistral-small-3.2-24b-instruct:free', label: 'Mistral Small 3.2 24B (Free)' },
   { id: 'qwen/qwen-2.5-7b-instruct:free', label: 'Qwen 2.5 7B (Free)' },
+  { id: 'qwen/qwen3-8b:free', label: 'Qwen 3 8B (Free)' },
+  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3 (Free)' },
 ];
 
 export default function AISettingsPage() {
@@ -149,7 +155,7 @@ export default function AISettingsPage() {
               style={{ marginTop: 8, fontSize: 12.5 }}
               value={s.aiModel || ''}
               onChange={(e) => patch({ aiModel: e.target.value })}
-              placeholder="meta-llama/llama-3.2-3b-instruct:free"
+              placeholder="openai/gpt-4o"
               aria-label="Custom model ID"
             />
           </div>

@@ -2,6 +2,14 @@
 // bounded response caching, usage metering, and estimated cost calculation.
 import { getSupabaseAdmin } from './supabase-admin';
 import { hashClientIdentifier } from './server-auth';
+import {
+  assertByteStringHeaders,
+  resolveAppReferer,
+  validateOpenRouterKey,
+} from './server-security';
+
+export const OPENROUTER_DEFAULT_MODEL = 'openai/gpt-4o';
+export const OPENROUTER_TITLE_HEADER = 'SIT Lab - Buddy AI';
 
 export const OPENROUTER_FREE_FALLBACKS = [
   'meta-llama/llama-3.2-3b-instruct:free',
@@ -11,6 +19,76 @@ export const OPENROUTER_FREE_FALLBACKS = [
   'deepseek/deepseek-chat-v3-0324:free',
   'mistralai/mistral-small-3.2-24b-instruct:free',
 ];
+
+export function buildOpenRouterHeaders(params: {
+  apiKey: string;
+  referer?: string;
+  title?: string;
+}): Record<string, string> {
+  const keyCheck = validateOpenRouterKey(params.apiKey, 'Personal OpenRouter key');
+  if (!keyCheck.ok) {
+    throw new Error(keyCheck.error);
+  }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${keyCheck.key}`,
+    'Content-Type': 'application/json',
+    'X-Title': params.title ?? OPENROUTER_TITLE_HEADER,
+  };
+
+  const referer = params.referer ?? resolveAppReferer();
+  if (referer) {
+    headers['HTTP-Referer'] = referer;
+  }
+
+  return assertByteStringHeaders(headers);
+}
+
+export function formatOpenRouterError(status: number, rawBody?: string): string {
+  let providerMessage = '';
+  if (rawBody) {
+    try {
+      const parsed = JSON.parse(rawBody) as { error?: { message?: unknown } | string; message?: unknown };
+      if (typeof parsed?.error === 'object' && parsed.error !== null && typeof parsed.error.message === 'string') {
+        providerMessage = parsed.error.message.trim();
+      } else if (typeof parsed?.error === 'string') {
+        providerMessage = parsed.error.trim();
+      } else if (typeof parsed?.message === 'string') {
+        providerMessage = parsed.message.trim();
+      }
+    } catch {
+      // Non-JSON upstream error body; fall back to status-based message
+    }
+  }
+
+  // Never echo potential key material back to clients
+  const safeDetail = providerMessage
+    .replace(/sk-or-[a-zA-Z0-9_-]+/g, '[redacted]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .slice(0, 220);
+
+  if (status === 401 || status === 403) {
+    return 'Invalid or unauthorized OpenRouter API key. Please check OPENROUTER_API_KEY on the server or update your personal key in Profile -> AI Assistant.';
+  }
+  if (status === 402) {
+    return 'OpenRouter account has insufficient credits for this model. Add credits on OpenRouter or switch to a free model in Profile -> AI Assistant.';
+  }
+  if (status === 404) {
+    return safeDetail
+      ? `Selected OpenRouter model is unavailable: ${safeDetail}`
+      : 'Selected OpenRouter model was not found or is temporarily unavailable. Verify the model ID in Profile -> AI Assistant.';
+  }
+  if (status === 429) {
+    return 'OpenRouter rate limit reached. Please wait a moment and try again, or switch models in Profile -> AI Assistant.';
+  }
+  if (status >= 500) {
+    return 'OpenRouter is temporarily unavailable. Please try again in a moment.';
+  }
+  if (status === 400 && safeDetail) {
+    return `OpenRouter rejected the request: ${safeDetail}`;
+  }
+  return safeDetail || `OpenRouter request failed (HTTP ${status}).`;
+}
 
 export interface ProviderConfig {
   fastModel: string;
@@ -50,8 +128,8 @@ export function setCachedResponse(key: string, value: string, ttlMs = 5 * 60_000
 
 export async function getRuntimeProviderConfig(): Promise<ProviderConfig> {
   const envDefault: ProviderConfig = {
-    fastModel: process.env.OPENROUTER_FAST_MODEL?.trim() || OPENROUTER_FREE_FALLBACKS[0],
-    reasoningModel: process.env.OPENROUTER_REASONING_MODEL?.trim() || 'deepseek/deepseek-chat-v3-0324:free',
+    fastModel: process.env.OPENROUTER_FAST_MODEL?.trim() || OPENROUTER_DEFAULT_MODEL,
+    reasoningModel: process.env.OPENROUTER_REASONING_MODEL?.trim() || OPENROUTER_DEFAULT_MODEL,
     embeddingModel: process.env.OPENROUTER_EMBEDDING_MODEL?.trim() || 'openai/text-embedding-3-small',
     enableWebSearch: process.env.OPENROUTER_ENABLE_WEB_SEARCH === 'true',
     rateLimitPerMin: 24,
@@ -157,6 +235,7 @@ export async function callOpenRouterCompletion(params: {
   temperature?: number;
   stream?: boolean;
   useWebPlugin?: boolean;
+  referer?: string;
 }): Promise<{
   ok: boolean;
   response?: Response;
@@ -169,6 +248,11 @@ export async function callOpenRouterCompletion(params: {
   const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
   try {
+    const requestHeaders = buildOpenRouterHeaders({
+      apiKey: params.apiKey,
+      referer: params.referer,
+    });
+
     const body: Record<string, unknown> = {
       model: params.model,
       messages: params.messages,
@@ -183,25 +267,18 @@ export async function callOpenRouterCompletion(params: {
 
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${params.apiKey}`,
-        'Content-Type': 'application/json',
-        'X-Title': 'SIT Lab — Buddy AI (Team Gorkodi)',
-      },
+      headers: requestHeaders,
       body: JSON.stringify(body),
       signal: controller.signal,
     });
 
     if (!res.ok) {
       const errText = await res.text();
-      let msg = `HTTP ${res.status}`;
-      try {
-        const parsed = JSON.parse(errText) as { error?: { message?: string } };
-        if (parsed?.error?.message) msg = parsed.error.message;
-      } catch {
-        // non-JSON
-      }
-      return { ok: false, error: msg, status: res.status };
+      return {
+        ok: false,
+        error: formatOpenRouterError(res.status, errText),
+        status: res.status,
+      };
     }
 
     if (params.stream) {
@@ -222,7 +299,11 @@ export async function callOpenRouterCompletion(params: {
     const isAbort = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,
-      error: isAbort ? 'Request timed out after 24s' : err instanceof Error ? err.message : 'Network error',
+      error: isAbort
+        ? 'Request timed out after 24s. Please try again.'
+        : err instanceof Error
+          ? err.message
+          : 'Network error while contacting OpenRouter.',
       status: 0,
     };
   } finally {
@@ -236,10 +317,11 @@ export async function callOpenRouterCompletion(params: {
  */
 export async function generateEmbedding(
   text: string,
-  options?: { apiKey?: string; model?: string }
+  options?: { apiKey?: string; model?: string; referer?: string }
 ): Promise<number[] | null> {
-  const apiKey = options?.apiKey?.trim() || process.env.OPENROUTER_API_KEY?.trim() || '';
-  if (apiKey.length < 10) return null;
+  const rawKey = options?.apiKey ?? process.env.OPENROUTER_API_KEY ?? '';
+  const keyCheck = validateOpenRouterKey(rawKey, options?.apiKey ? 'Personal OpenRouter key' : 'Server OPENROUTER_API_KEY');
+  if (!keyCheck.ok) return null;
 
   const model = options?.model?.trim() || process.env.OPENROUTER_EMBEDDING_MODEL?.trim() || 'openai/text-embedding-3-small';
   const cleaned = text.trim().slice(0, 8000);
@@ -248,11 +330,10 @@ export async function generateEmbedding(
   try {
     const res = await fetch('https://openrouter.ai/api/v1/embeddings', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'X-Title': 'SIT Lab — Buddy AI Embeddings',
-      },
+      headers: buildOpenRouterHeaders({
+        apiKey: keyCheck.key,
+        referer: options?.referer,
+      }),
       body: JSON.stringify({ model, input: cleaned }),
       signal: AbortSignal.timeout(15_000),
     });

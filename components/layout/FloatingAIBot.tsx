@@ -160,7 +160,7 @@ export function FloatingAIBot() {
     Boolean(pathname?.startsWith('/admin'));
 
   const apiKey = data?.settings?.aiApiKey || '';
-  const aiModel = data?.settings?.aiModel || 'meta-llama/llama-3.2-3b-instruct:free';
+  const aiModel = data?.settings?.aiModel || 'openai/gpt-4o';
   const position = data?.settings?.aiBotPosition || 'right';
   const aiConfigured = Boolean(apiKey.trim()) || serverKeyReady === true;
 

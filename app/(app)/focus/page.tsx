@@ -120,7 +120,7 @@ Be concise, helpful, and encouraging. Use markdown formatting. Answer in 2-4 par
         body: JSON.stringify({
           messages,
           apiKey,
-          model: data.settings.aiModel || 'meta-llama/llama-3.2-3b-instruct:free',
+          model: data.settings.aiModel || 'openai/gpt-4o',
           systemContext,
         }),
       });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getSameOriginHeaders, validateExternalUrl } from '@/lib/server-security';
+import { getSameOriginHeaders, sanitizeModelId, validateExternalUrl } from '@/lib/server-security';
 import { requireBuddyAdmin, logAdminAudit } from '@/lib/server-auth';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { isAllowedOfficialHost } from '@/lib/knowledge-ingestion';
@@ -174,9 +174,9 @@ export async function POST(req: NextRequest) {
         if (payload.assistantName) updates.assistant_name = payload.assistantName;
         if (payload.developerName) updates.developer_name = payload.developerName;
         if (payload.tagline) updates.tagline = payload.tagline;
-        if (payload.fastModel) updates.fast_model = payload.fastModel;
-        if (payload.reasoningModel) updates.reasoning_model = payload.reasoningModel;
-        if (payload.embeddingModel) updates.embedding_model = payload.embeddingModel;
+        if (payload.fastModel) updates.fast_model = sanitizeModelId(payload.fastModel, 'openai/gpt-4o');
+        if (payload.reasoningModel) updates.reasoning_model = sanitizeModelId(payload.reasoningModel, 'openai/gpt-4o');
+        if (payload.embeddingModel) updates.embedding_model = sanitizeModelId(payload.embeddingModel, 'openai/text-embedding-3-small');
         if (typeof payload.enableWebSearch === 'boolean') updates.enable_web_search = payload.enableWebSearch;
         if (payload.rateLimitPerMin) updates.rate_limit_per_min = payload.rateLimitPerMin;
         if (payload.maxTokens) updates.max_tokens = payload.maxTokens;

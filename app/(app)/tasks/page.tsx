@@ -202,7 +202,16 @@ export default function TasksPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <select className="input" value={newSubject} onChange={e => setNewSubject(e.target.value as SubjectCode)} id="task-subject-select">
                 <option value="">No subject</option>
-                {Object.values(SUBJECTS).map(s => <option key={s.id} value={s.id}>{s.shortName}</option>)}
+                {Object.values(SUBJECTS).map(s => (
+                  <option key={s.id} value={s.id}>
+                    {data.settings.subjectOverrides?.[s.id]?.shortName || s.shortName}
+                  </option>
+                ))}
+                {(data.customSubjects ?? []).map(cs => (
+                  <option key={cs.id} value={cs.id}>
+                    {cs.shortName} ({cs.type === 'lab' ? 'Lab' : 'Theory'})
+                  </option>
+                ))}
               </select>
               <select className="input" value={newPriority} onChange={e => setNewPriority(e.target.value as Priority)} id="task-priority-select">
                 <option value="high">🔴 High</option>
@@ -309,8 +318,22 @@ export default function TasksPage() {
 }
 
 function TaskRow({ task, onComplete, onDelete, isCompleted }: { task: Task; onComplete: (id: string) => void; onDelete: (id: string) => void; isCompleted: boolean }) {
+  const { data } = useApp();
   const [completing, setCompleting] = useState(false);
-  const subject = task.subjectId ? SUBJECTS[task.subjectId] : null;
+  const builtIn = task.subjectId ? SUBJECTS[task.subjectId as SubjectCode] : null;
+  const customSub = !builtIn && task.subjectId ? (data.customSubjects ?? []).find(c => c.id === task.subjectId) : null;
+  const subject = builtIn
+    ? {
+        ...builtIn,
+        shortName: data.settings.subjectOverrides?.[builtIn.id]?.shortName || builtIn.shortName,
+      }
+    : customSub
+    ? {
+        id: customSub.id,
+        shortName: customSub.shortName,
+        colorHex: customSub.colorHex,
+      }
+    : null;
   const dueDate = task.dueDate ? new Date(task.dueDate + 'T00:00:00') : null;
   const days = dueDate ? getDaysUntil(dueDate) : null;
   const isOverdue = days !== null && days < 0;

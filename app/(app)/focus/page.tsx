@@ -100,15 +100,7 @@ export default function FocusPage() {
     setIsAiLoading(true);
 
     try {
-      const apiKey = data.settings.aiApiKey;
-      if (!apiKey) {
-        addChatMessage({
-          role: 'assistant',
-          content: '⚠️ No API key found. Go to **Profile → AI Settings** and add your OpenRouter API key (free at openrouter.ai) to enable AI chat.',
-        });
-        setIsAiLoading(false);
-        return;
-      }
+      const apiKey = data.settings.aiApiKey || '';
 
       const systemContext = `You are ClassFlow AI, an academic assistant for ${data.settings.name} (${data.settings.usn}), 
 a ${data.settings.year} ${data.settings.department} student at ${data.settings.college}.
@@ -318,11 +310,6 @@ Be concise, helpful, and encouraging. Use markdown formatting. Answer in 2-4 par
                   <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
                     Ask me anything about your subjects or use a quick prompt below.
                   </div>
-                  {!data.settings.aiApiKey && (
-                    <div style={{ marginTop: 12, padding: '10px 14px', background: '#FEF3C7', borderRadius: 10, fontSize: 12, color: '#92400E' }}>
-                      ⚠️ Add OpenRouter API key in Profile to enable AI
-                    </div>
-                  )}
                 </div>
               )}
 

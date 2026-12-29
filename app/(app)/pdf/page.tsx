@@ -145,7 +145,7 @@ export default function PDFPage() {
   }, []);
 
   const analyzeWithAI = async () => {
-    if (!pdfText || !data.settings.aiApiKey) return;
+    if (!pdfText) return;
     setIsAnalyzing(true);
     try {
       const prompt = `You are an expert academic study assistant. Analyze this PDF content and extract:
@@ -202,7 +202,7 @@ ${pdfText.slice(0, 4000)}`;
   };
 
   const sendChat = async (msg: string) => {
-    if (!msg.trim() || isChatLoading || !data.settings.aiApiKey) return;
+    if (!msg.trim() || isChatLoading) return;
     const userText = msg.trim();
     setChatInput('');
     setChatMsgs((prev) => [...prev, { role: 'user', content: userText }]);
@@ -306,7 +306,7 @@ ${pdfText.slice(0, 4000)}`;
           {!isExtracting && pdfText && annotations.length === 0 && (
             <button
               onClick={analyzeWithAI}
-              disabled={isAnalyzing || !data.settings.aiApiKey}
+              disabled={isAnalyzing}
               className="btn-primary animate-fade-up"
               style={{ width: '100%', justifyContent: 'center', marginBottom: 16, padding: '14px', fontSize: 15, borderRadius: 'var(--radius-md)' }}
               id="analyze-pdf-btn"
@@ -314,15 +314,9 @@ ${pdfText.slice(0, 4000)}`;
               {isAnalyzing ? (
                 <><Loader2 size={20} className="animate-spin" /> Analyzing PDF...</>
               ) : (
-                <><Sparkles size={20} /> 🤖 Analyze with AI & Extract Key Points</>
+                <><Sparkles size={20} /> Analyze with AI &amp; Extract Key Points</>
               )}
             </button>
-          )}
-
-          {!data.settings.aiApiKey && (
-            <div style={{ padding: '12px 16px', background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 12, marginBottom: 16, fontSize: 13, color: '#92400E' }}>
-              ⚠️ Add your OpenRouter API key in <strong>Profile → AI Assistant</strong> to enable AI analysis.
-            </div>
           )}
 
           {/* Tabs */}
@@ -479,11 +473,6 @@ ${pdfText.slice(0, 4000)}`;
                     <div style={{ fontSize: 32 }}>🤖</div>
                     <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 8, fontWeight: 600 }}>Ask me anything about this PDF!</div>
                     <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 4 }}>I can explain, quiz, summarize, and more</div>
-                    {!data.settings.aiApiKey && (
-                      <div style={{ marginTop: 12, padding: '10px', background: '#FEF3C7', borderRadius: 10, fontSize: 12, color: '#92400E' }}>
-                        ⚠️ Add OpenRouter API key in Profile to enable AI chat
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -538,10 +527,10 @@ ${pdfText.slice(0, 4000)}`;
                 />
                 <button
                   onClick={() => sendChat(chatInput)}
-                  disabled={isChatLoading || !chatInput.trim() || !data.settings.aiApiKey}
+                  disabled={isChatLoading || !chatInput.trim()}
                   style={{
-                    width: 40, height: 40, borderRadius: '50%',
-                    background: isChatLoading || !chatInput.trim() || !data.settings.aiApiKey ? 'var(--border)' : 'var(--accent)',
+                    width: 44, height: 44, borderRadius: '50%',
+                    background: isChatLoading || !chatInput.trim() ? 'var(--border)' : 'var(--accent)',
                     border: 'none', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                     transition: 'all 0.2s ease',

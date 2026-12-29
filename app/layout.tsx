@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import 'katex/dist/katex.min.css';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { AppProvider } from '@/lib/app-context';
@@ -7,15 +8,16 @@ import ServiceWorkerRegister from '@/components/layout/ServiceWorkerRegister';
 import OfflineStatusBar from '@/components/layout/OfflineStatusBar';
 
 export const metadata: Metadata = {
-  title: 'ClassFlow AI — Your Student OS',
-  description: 'Smart student planner with AI-powered timetable, class reminders, task management, and study planning for college students.',
+  title: 'SIT Lab — Buddy AI | Your Intelligent Campus Companion',
+  description:
+    'SIT Lab by Team Gorkodi: your intelligent campus companion featuring Buddy AI, smart timetable, attendance tracker, exams, notes, and study planning.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'ClassFlow AI',
+    title: 'SIT Lab',
   },
-  keywords: ['student planner', 'timetable', 'class reminder', 'study planner', 'college app'],
+  keywords: ['SIT Lab', 'Buddy AI', 'Team Gorkodi', 'student planner', 'timetable', 'attendance'],
 };
 
 export const viewport: Viewport = {

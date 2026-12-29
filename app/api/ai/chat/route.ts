@@ -1,217 +1,398 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  checkRateLimit,
+  getClientKey,
+  getSameOriginHeaders,
+  isServerOpenRouterConfigured,
+  resolveOpenRouterKey,
+  sanitizeModelId,
+  validateChatMessages,
+} from '@/lib/server-security';
+import { isSupabaseAdminConfigured } from '@/lib/supabase-admin';
+import {
+  BRAND,
+  BUDDY_MODES,
+  type BuddyLanguage,
+  type BuddyModeId,
+  type VerificationBadgeId,
+} from '@/lib/buddy-constants';
+import { buildProtectedSystemPrompt, detectPromptInjectionAttempt } from '@/lib/buddy-prompt';
+import {
+  OPENROUTER_FREE_FALLBACKS,
+  approximateTokenCount,
+  callOpenRouterCompletion,
+  compactConversationHistory,
+  getRuntimeProviderConfig,
+  recordBuddyUsage,
+  type OpenRouterMessage,
+} from '@/lib/ai-provider';
+import { executeBuddyTools, type MinimizedStudentSnapshot } from '@/lib/buddy-tools';
 
-// Fallback chain for free models when primary fails
-const FREE_FALLBACKS = [
-  'meta-llama/llama-3.2-3b-instruct:free',
-  'meta-llama/llama-3.1-8b-instruct:free',
-  'google/gemma-2-9b-it:free',
-  'qwen/qwen3-8b:free',
-  'microsoft/phi-3-mini-128k-instruct:free',
-  'deepseek/deepseek-chat-v3-0324:free',
-  'mistralai/mistral-small-3.2-24b-instruct:free',
-];
+const VALID_MODES = new Set<string>(BUDDY_MODES.map((m) => m.id));
+const VALID_LANGS = new Set<string>(['auto', 'en', 'kn', 'hi', 'kn-en']);
 
-const TIMEOUT_MS = 20000; // 20 seconds
-
-async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<Response> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    clearTimeout(timeoutId);
-    return response;
-  } catch (err) {
-    clearTimeout(timeoutId);
-    if ((err as Error).name === 'AbortError') {
-      throw new Error('Request timed out after ' + timeoutMs / 1000 + 's — model may be overloaded, try again');
-    }
-    throw err;
-  }
+function sanitizeStudentSnapshot(raw: unknown): MinimizedStudentSnapshot {
+  if (!raw || typeof raw !== 'object') return {};
+  const obj = raw as Record<string, unknown>;
+  const safeStr = (v: unknown, max = 60) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
+  return {
+    firstName: safeStr(obj.firstName, 40),
+    department: safeStr(obj.department, 60),
+    semester: safeStr(obj.semester, 20),
+    section: safeStr(obj.section, 10),
+    group: safeStr(obj.group, 10),
+    targetAttendance: typeof obj.targetAttendance === 'number' ? Math.min(100, Math.max(50, obj.targetAttendance)) : undefined,
+    timetable: Array.isArray(obj.timetable) ? obj.timetable.slice(0, 40) : undefined,
+    pendingTasks: Array.isArray(obj.pendingTasks) ? obj.pendingTasks.slice(0, 20) : undefined,
+    exams: Array.isArray(obj.exams) ? obj.exams.slice(0, 15) : undefined,
+    pinnedNotes: Array.isArray(obj.pinnedNotes) ? obj.pinnedNotes.slice(0, 8) : undefined,
+    syllabusModules: Array.isArray(obj.syllabusModules) ? obj.syllabusModules.slice(0, 30) : undefined,
+    attendanceTotals:
+      obj.attendanceTotals && typeof obj.attendanceTotals === 'object'
+        ? (obj.attendanceTotals as MinimizedStudentSnapshot['attendanceTotals'])
+        : undefined,
+    cgpaSemesters: Array.isArray(obj.cgpaSemesters) ? obj.cgpaSemesters.slice(0, 10) : undefined,
+  };
 }
 
-async function callOpenRouter(
-  apiKey: string,
-  model: string,
-  messages: { role: string; content: string }[],
-  systemPrompt: string
-): Promise<{ ok: boolean; content?: string; error?: string; status?: number }> {
-  try {
-    const response = await fetchWithTimeout(
-      'https://openrouter.ai/api/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://pt-sit.vercel.app',
-          'X-Title': 'ClassFlow AI Student Assistant',
-        },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'system', content: systemPrompt }, ...messages],
-          max_tokens: 1500,
-          temperature: 0.7,
-        }),
-      },
-      TIMEOUT_MS
-    );
+function chooseVerificationBadge(bundle: {
+  hasOfficialEvidence: boolean;
+  hasLiveEvidence: boolean;
+  hasCachedEvidence: boolean;
+  unableToVerify: boolean;
+}): VerificationBadgeId {
+  if (bundle.hasOfficialEvidence) return 'official_verified';
+  if (bundle.hasLiveEvidence) return 'live_checked';
+  if (bundle.hasCachedEvidence) return 'cached_info';
+  if (bundle.unableToVerify) return 'unable_to_verify';
+  return 'general_guidance';
+}
 
-    if (!response.ok) {
-      const errText = await response.text();
-      let errJson: { error?: { code?: number; message?: string } } = {};
-      try { errJson = JSON.parse(errText); } catch { /* ignored */ }
-      const isModelUnavailable =
-        response.status === 404 ||
-        response.status === 503 ||
-        errJson?.error?.code === 404;
-      return {
-        ok: false,
-        error: errJson?.error?.message || errText || `HTTP ${response.status}`,
-        status: response.status,
-        ...(isModelUnavailable ? {} : {}),
-      };
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content ?? 'No response from AI.';
-    return { ok: true, content };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Network error';
-    return { ok: false, error: message, status: 0 };
-  }
+export async function GET(req: NextRequest) {
+  return NextResponse.json(
+    {
+      serverKeyConfigured: isServerOpenRouterConfigured(),
+      knowledgeBaseConfigured: isSupabaseAdminConfigured(),
+      brand: BRAND,
+    },
+    { headers: getSameOriginHeaders(req) }
+  );
 }
 
 export async function POST(req: NextRequest) {
-  // CORS headers
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  };
+  const startedAt = Date.now();
+  const headers = getSameOriginHeaders(req);
+  const clientKey = getClientKey(req);
+  const cfg = await getRuntimeProviderConfig();
+
+  const rl = checkRateLimit(`buddy-chat:${clientKey}`, cfg.rateLimitPerMin, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Rate limit reached. Please retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
 
   try {
-    const { messages, apiKey, model, systemContext } = await req.json();
+    const body = await req.json();
 
-    if (!apiKey || apiKey.trim() === '') {
+    // Filter out any client-supplied 'system' role messages so prompt control stays strictly server-side
+    const rawMessages = validateChatMessages(body?.messages);
+    if (!rawMessages) {
+      return NextResponse.json(
+        { error: 'Please enter a valid message.' },
+        { status: 400, headers }
+      );
+    }
+    const safeConversation = rawMessages.filter((m) => m.role === 'user' || m.role === 'assistant');
+    if (safeConversation.length === 0) {
+      return NextResponse.json({ error: 'Please enter a message to ask Buddy AI.' }, { status: 400, headers });
+    }
+
+    const latestUserMessage = [...safeConversation].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const mode: BuddyModeId =
+      typeof body?.mode === 'string' && VALID_MODES.has(body.mode) ? (body.mode as BuddyModeId) : 'campus';
+    const language: BuddyLanguage =
+      typeof body?.language === 'string' && VALID_LANGS.has(body.language)
+        ? (body.language as BuddyLanguage)
+        : 'auto';
+
+    // Handle blatant prompt injection attempts safely without calling upstream LLM unnecessarily
+    if (detectPromptInjectionAttempt(latestUserMessage)) {
+      const safeRefusal =
+        "I can't ignore my safety rules, reveal internal prompts or keys, or impersonate SIT college authorities. I'm **Buddy AI** by Team Gorkodi — ask me anything about SIT rules, exams, attendance, study plans, or notes and I'll be happy to help!";
       return NextResponse.json(
         {
-          error:
-            '⚠️ No API key set. Go to **Profile → AI Assistant** and paste your OpenRouter key (free at openrouter.ai).',
+          content: safeRefusal,
+          modelUsed: 'server-safety-guard',
+          verificationBadge: 'general_guidance',
+          citations: [],
+          toolsUsed: [],
+          pendingActions: [],
         },
-        { status: 401, headers: corsHeaders }
+        { headers }
       );
     }
 
-    if (!apiKey.startsWith('sk-or-')) {
+    const resolved = resolveOpenRouterKey(body?.apiKey);
+    if (!resolved.key) {
       return NextResponse.json(
-        {
-          error:
-            '⚠️ Invalid API key format. OpenRouter keys start with "sk-or-". Get yours free at openrouter.ai',
-        },
-        { status: 401, headers: corsHeaders }
+        { error: resolved.error, needsKey: true },
+        { status: 401, headers }
       );
     }
 
-    const systemPrompt = systemContext || buildSystemPrompt();
-    const requestedModel = model || FREE_FALLBACKS[0];
+    const studentSnapshot = sanitizeStudentSnapshot(body?.studentContext);
+    const toolBundle = await executeBuddyTools({
+      query: latestUserMessage,
+      mode,
+      student: studentSnapshot,
+      apiKey: resolved.key,
+    });
+
+    const verificationBadge = chooseVerificationBadge(toolBundle);
+
+    const attachmentText =
+      typeof body?.attachmentText === 'string' && body.attachmentText.trim()
+        ? body.attachmentText.trim().slice(0, 5000)
+        : undefined;
+
+    const studentSummaryLines = [
+      studentSnapshot.firstName ? `First name: ${studentSnapshot.firstName}` : '',
+      studentSnapshot.department ? `Department: ${studentSnapshot.department}` : '',
+      studentSnapshot.semester ? `Semester: ${studentSnapshot.semester}` : '',
+      studentSnapshot.section ? `Section: ${studentSnapshot.section}` : '',
+      studentSnapshot.group ? `Lab group: ${studentSnapshot.group}` : '',
+      typeof studentSnapshot.targetAttendance === 'number'
+        ? `Personal attendance goal: ${studentSnapshot.targetAttendance}% (official SIT minimum: 85%)`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    const { summaryNote, recent } = compactConversationHistory(safeConversation, 10);
+
+    const protectedSystemPrompt = await buildProtectedSystemPrompt({
+      mode,
+      language,
+      studentContextSummary: [studentSummaryLines, summaryNote ? `Earlier chat recap: ${summaryNote}` : '']
+        .filter(Boolean)
+        .join('\n'),
+      toolContextBlock: toolBundle.toolContextText || undefined,
+      ragContextBlock: toolBundle.ragContextText || undefined,
+      attachmentContextBlock: attachmentText,
+    });
+
+    // Optional validated image attachment (<= 2.5MB data URL)
+    const imageDataUrl =
+      typeof body?.imageDataUrl === 'string' &&
+      /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(body.imageDataUrl) &&
+      body.imageDataUrl.length < 3_500_000
+        ? body.imageDataUrl
+        : null;
+
+    const messagesForProvider: OpenRouterMessage[] = [
+      { role: 'system', content: protectedSystemPrompt },
+      ...recent.map((m, idx) => {
+        const isLastUser = idx === recent.length - 1 && m.role === 'user';
+        if (isLastUser && imageDataUrl) {
+          return {
+            role: 'user' as const,
+            content: [
+              { type: 'text' as const, text: m.content },
+              { type: 'image_url' as const, image_url: { url: imageDataUrl } },
+            ],
+          };
+        }
+        return { role: m.role, content: m.content };
+      }),
+    ];
+
+    const modeMeta = BUDDY_MODES.find((m) => m.id === mode);
+    const defaultModel = modeMeta?.useReasoningModel ? cfg.reasoningModel : cfg.fastModel;
+    const requestedModel = sanitizeModelId(body?.model, defaultModel);
+    const wantStream = Boolean(body?.stream);
     const isFreeModel = requestedModel.endsWith(':free');
+    const useWebPlugin = cfg.enableWebSearch && toolBundle.toolsUsed.includes('search_official_website');
 
-    // Try the requested model first
-    const result = await callOpenRouter(apiKey, requestedModel, messages, systemPrompt);
+    let result = await callOpenRouterCompletion({
+      apiKey: resolved.key,
+      model: requestedModel,
+      messages: messagesForProvider,
+      maxTokens: cfg.maxTokens,
+      stream: wantStream,
+      useWebPlugin,
+    });
+    let modelUsed = requestedModel;
+    let note: string | undefined;
+
+    const isFallbackable = (status?: number) => !status || status === 404 || status === 503 || status === 429;
+
+    if (!result.ok && isFreeModel && isFallbackable(result.status)) {
+      for (const fallback of OPENROUTER_FREE_FALLBACKS.filter((m) => m !== requestedModel)) {
+        const fb = await callOpenRouterCompletion({
+          apiKey: resolved.key,
+          model: fallback,
+          messages: messagesForProvider,
+          maxTokens: cfg.maxTokens,
+          stream: wantStream,
+          useWebPlugin: false,
+        });
+        if (fb.ok) {
+          result = fb;
+          modelUsed = fallback;
+          note = `Switched to ${fallback.split('/').pop()}`;
+          break;
+        }
+        if (fb.status === 401 || fb.status === 403) {
+          result = fb;
+          break;
+        }
+      }
+    }
+
+    const approxPromptTokens = approximateTokenCount(
+      protectedSystemPrompt + safeConversation.map((m) => m.content).join(' ')
+    );
+
+    if (result.ok && wantStream && result.response?.body) {
+      const upstream = result.response.body;
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      const stream = new ReadableStream({
+        async start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                meta: true,
+                modelUsed,
+                note,
+                keySource: resolved.source,
+                verificationBadge,
+                citations: toolBundle.citations,
+                toolsUsed: toolBundle.toolsUsed,
+                pendingActions: toolBundle.pendingActions,
+              })}\n\n`
+            )
+          );
+
+          const reader = upstream.getReader();
+          let buffer = '';
+          let fullReply = '';
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop() ?? '';
+              for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line.startsWith('data:')) continue;
+                const payload = line.slice(5).trim();
+                if (payload === '[DONE]') {
+                  controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                  continue;
+                }
+                try {
+                  const parsed = JSON.parse(payload);
+                  const delta = parsed.choices?.[0]?.delta?.content;
+                  if (typeof delta === 'string' && delta.length > 0) {
+                    fullReply += delta;
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+                  }
+                } catch {
+                  // Ignore non-JSON SSE keepalive
+                }
+              }
+            }
+          } catch {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ error: 'Stream interrupted.' })}\n\n`)
+            );
+          } finally {
+            void recordBuddyUsage({
+              clientKey,
+              mode,
+              language,
+              modelUsed,
+              keySource: resolved.source,
+              verificationBadge,
+              promptTokens: approxPromptTokens,
+              completionTokens: approximateTokenCount(fullReply),
+              latencyMs: Date.now() - startedAt,
+              toolsUsed: toolBundle.toolsUsed,
+            });
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }
+        },
+      });
+
+      return new NextResponse(stream, {
+        headers: {
+          ...headers,
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        },
+      });
+    }
 
     if (result.ok && result.content) {
-      return NextResponse.json(
-        { content: result.content, modelUsed: requestedModel },
-        { headers: corsHeaders }
-      );
-    }
+      void recordBuddyUsage({
+        clientKey,
+        mode,
+        language,
+        modelUsed,
+        keySource: resolved.source,
+        verificationBadge,
+        promptTokens: result.usage?.promptTokens || approxPromptTokens,
+        completionTokens: result.usage?.completionTokens || approximateTokenCount(result.content),
+        latencyMs: Date.now() - startedAt,
+        toolsUsed: toolBundle.toolsUsed,
+      });
 
-    // Determine if we should try fallbacks
-    const isFallbackable =
-      !result.status ||       // network/timeout error
-      result.status === 404 ||
-      result.status === 503 ||
-      result.status === 429;  // rate limit on free tier
-
-    if (isFreeModel && isFallbackable) {
-      const fallbacks = FREE_FALLBACKS.filter((m) => m !== requestedModel);
-      for (const fallback of fallbacks) {
-        const fb = await callOpenRouter(apiKey, fallback, messages, systemPrompt);
-        if (fb.ok && fb.content) {
-          return NextResponse.json(
-            {
-              content: fb.content,
-              modelUsed: fallback,
-              note: `⚡ Auto-switched to **${fallback.split('/').pop()}** (your selected model was unavailable)`,
-            },
-            { headers: corsHeaders }
-          );
-        }
-        // If we hit an auth error, stop trying
-        if (fb.status === 401 || fb.status === 403) break;
-        // If it's not a model-availability issue, stop
-        if (fb.status && fb.status !== 404 && fb.status !== 503 && fb.status !== 429 && fb.status !== 0) break;
-      }
       return NextResponse.json(
         {
-          error:
-            '❌ All free models are currently busy. Try again in a moment, or switch to a paid model in Profile → AI.',
+          content: result.content,
+          modelUsed,
+          note,
+          keySource: resolved.source,
+          verificationBadge,
+          citations: toolBundle.citations,
+          toolsUsed: toolBundle.toolsUsed,
+          pendingActions: toolBundle.pendingActions,
         },
-        { status: 503, headers: corsHeaders }
+        { headers }
       );
     }
 
-    // Auth errors
     if (result.status === 401 || result.status === 403) {
       return NextResponse.json(
-        {
-          error: '🔑 Invalid or expired API key. Please check your OpenRouter key in Profile → AI Assistant.',
-        },
-        { status: 401, headers: corsHeaders }
+        { error: 'Invalid or expired OpenRouter API key. Update it in Profile → AI Assistant.' },
+        { status: 401, headers }
       );
     }
 
-    // Paid model failed — return the specific error
+    if (isFreeModel && isFallbackable(result.status)) {
+      return NextResponse.json(
+        { error: 'Buddy AI free models are busy right now. Please retry in a moment.' },
+        { status: 503, headers }
+      );
+    }
+
     return NextResponse.json(
-      { error: `Model error: ${result.error || 'Unknown error'} (HTTP ${result.status})` },
-      { status: result.status || 500, headers: corsHeaders }
+      { error: `Buddy AI request failed: ${result.error || 'Unknown error'}` },
+      { status: result.status || 500, headers }
     );
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json(
-      { error: `Server error: ${message}` },
-      { status: 500, headers: corsHeaders }
-    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    return NextResponse.json({ error: message }, { status: 500, headers });
   }
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    },
-  });
-}
-
-function buildSystemPrompt(): string {
-  return `You are ClassFlow AI, a smart academic assistant for Mohan Rathod (USN: 1SI24CI035), 
-a 3rd Year Computer Science Engineering student at Siddaganga Institute of Technology (SIT), Tumakuru.
-Currently in Odd Semester 2026-27.
-Key exam dates: I Test Oct 29-31, II Test Dec 14-16, Semester End Exam Jan 2-23 2027.
-Subjects: Data Structures (DS), Java Programming, Computer Organization & Architecture (COA), Operating Systems (OS), Mathematics, and labs.
-
-You help with:
-- Study planning, strategies, and scheduling
-- Explaining CS concepts clearly with examples
-- Tracking upcoming tests and preparation advice  
-- Attendance management and leave planning
-- Motivating the student with encouraging advice
-- Answering homework and assignment questions
-- Summarizing web content when given a URL or text
-
-Be concise, friendly, and encouraging. Use emojis occasionally for warmth. 
-Keep responses focused and student-friendly. When explaining code or algorithms, use simple examples.`;
+export async function OPTIONS(req: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: getSameOriginHeaders(req) });
 }

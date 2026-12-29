@@ -1,8 +1,10 @@
 'use client';
-import { ChevronRight, CheckCircle2, Circle, Flag } from 'lucide-react';
+
+import { ChevronRight, Circle } from 'lucide-react';
 import Link from 'next/link';
 import { Task } from '@/lib/store';
-import { SUBJECTS } from '@/lib/timetable-data';
+import { SUBJECTS, SubjectCode } from '@/lib/timetable-data';
+import { useApp } from '@/lib/app-context';
 import { getDaysUntil, isToday, isTomorrow } from '@/lib/time-utils';
 
 interface TasksWidgetProps {
@@ -13,13 +15,7 @@ interface TasksWidgetProps {
 const PRIORITY_COLOR = {
   high: '#EF4444',
   medium: '#F59E0B',
-  low: '#22C55E',
-};
-
-const PRIORITY_LABEL = {
-  high: 'High',
-  medium: 'Med',
-  low: 'Low',
+  low: '#10B981',
 };
 
 function formatDue(task: Task): string {
@@ -33,6 +29,7 @@ function formatDue(task: Task): string {
 }
 
 export function TasksWidget({ tasks, onComplete }: TasksWidgetProps) {
+  const { data } = useApp();
   const pending = tasks
     .filter((t) => t.status === 'pending')
     .sort((a, b) => {
@@ -42,124 +39,141 @@ export function TasksWidget({ tasks, onComplete }: TasksWidgetProps) {
     .slice(0, 4);
 
   return (
-    <div>
-      <div className="section-header">
-        <span className="section-title">Tasks</span>
-        <Link href="/tasks" style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: 'var(--accent)',
-          textDecoration: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-        }}>
+    <section>
+      <div className="section-header" style={{ marginBottom: 8 }}>
+        <span
+          className="font-display"
+          style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}
+        >
+          Pending Assignments &amp; Tasks
+        </span>
+        <Link
+          href="/tasks"
+          prefetch={false}
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: 'var(--accent)',
+            textDecoration: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 2,
+          }}
+        >
           View all <ChevronRight size={14} />
         </Link>
       </div>
 
       {pending.length === 0 ? (
-        <div style={{
-          padding: '24px',
-          textAlign: 'center',
-          background: 'var(--bg-surface)',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border)',
-        }}>
-          <div style={{ fontSize: 28, marginBottom: 8 }}>✨</div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>All caught up!</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Enjoy your free time</div>
+        <div
+          style={{
+            padding: '16px',
+            textAlign: 'center',
+            background: 'var(--bg-surface)',
+            borderRadius: 16,
+            border: '1px solid var(--border)',
+          }}
+        >
+          <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+            All caught up
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', marginTop: 2 }}>
+            No pending assignments right now
+          </div>
         </div>
       ) : (
-        <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {pending.map((task) => {
-            const subject = task.subjectId ? SUBJECTS[task.subjectId] : null;
+            const builtInSubject =
+              task.subjectId && task.subjectId in SUBJECTS
+                ? SUBJECTS[task.subjectId as SubjectCode]
+                : null;
+            const customSubject = task.subjectId
+              ? data.customSubjects?.find((s) => s.id === task.subjectId || s.code === task.subjectId)
+              : null;
+            const subjectLabel = builtInSubject?.shortName ?? customSubject?.shortName ?? null;
             const dueText = formatDue(task);
-            const isOverdue = task.dueDate && getDaysUntil(new Date(task.dueDate + 'T00:00:00')) < 0;
+            const isOverdue =
+              Boolean(task.dueDate) && getDaysUntil(new Date(task.dueDate + 'T00:00:00')) < 0;
 
             return (
               <div
                 key={task.id}
-                className="animate-fade-up"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 12,
-                  padding: '12px 14px',
+                  gap: 8,
+                  padding: '6px 12px 6px 4px',
+                  minHeight: 48,
                   background: 'var(--bg-surface)',
-                  borderRadius: 'var(--radius-md)',
+                  borderRadius: 14,
                   border: '1px solid var(--border)',
                 }}
               >
-                {/* Complete button */}
                 <button
+                  type="button"
                   onClick={() => onComplete(task.id)}
                   aria-label={`Complete task: ${task.title}`}
                   style={{
+                    width: 40,
+                    height: 40,
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
                     color: 'var(--text-tertiary)',
-                    padding: 2,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     flexShrink: 0,
-                    transition: 'color 0.15s ease',
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#22C55E')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-tertiary)')}
                 >
-                  <Circle size={20} />
+                  <Circle size={19} />
                 </button>
 
-                {/* Content */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: 'var(--text-primary)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
                     {task.title}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3 }}>
-                    {subject && (
-                      <span style={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        padding: '1px 7px',
-                        borderRadius: 'var(--radius-pill)',
-                        background: subject.colorHex + '20',
-                        color: subject.colorHex,
-                      }}>
-                        {subject.shortName}
-                      </span>
-                    )}
-                    {dueText && (
-                      <span style={{
+                  {(subjectLabel || dueText) && (
+                    <div
+                      style={{
                         fontSize: 11,
                         color: isOverdue ? '#EF4444' : 'var(--text-tertiary)',
-                        fontWeight: isOverdue ? 600 : 400,
-                      }}>
-                        {dueText}
-                      </span>
-                    )}
-                  </div>
+                        marginTop: 1,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {[subjectLabel, dueText].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
                 </div>
 
-                {/* Priority dot */}
-                <div style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: PRIORITY_COLOR[task.priority],
-                  flexShrink: 0,
-                }} />
+                <span
+                  aria-label={`${task.priority} priority`}
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: PRIORITY_COLOR[task.priority],
+                    flexShrink: 0,
+                  }}
+                />
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

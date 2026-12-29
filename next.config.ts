@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Native Next.js deployment on Vercel (supports dynamic server-side API routes)
+  // Standalone output for containerized Node.js deployment
+  output: 'standalone',
   images: {
     unoptimized: true,
   },

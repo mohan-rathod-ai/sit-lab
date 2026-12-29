@@ -14,9 +14,12 @@ export default function RequestsPage() {
   const [loading, setLoading] = useState(true);
   const [reviewing, setReviewing] = useState<number | null>(null);
 
-  const userId = data.settings.name?.replace(/\s+/g, '-').toLowerCase() ?? 'anonymous';
-  // In a real app, fetch role from Supabase. For now, use SUPER_ADMIN for demo.
-  const userRole: UserRole = 'SUPER_ADMIN';
+  const userId = data.settings.usn?.trim() || data.settings.name?.replace(/\s+/g, '-').toLowerCase() || 'anonymous';
+  const configuredRole = (data.settings.timetableRole || 'STUDENT') as UserRole;
+  const isAdminReviewer =
+    configuredRole === 'CLASS_REP' ||
+    configuredRole === 'DEPT_ADMIN' ||
+    configuredRole === 'SUPER_ADMIN';
 
   useEffect(() => {
     getPendingRequests(DEFAULT_SECTION_ID).then(data => {
@@ -26,8 +29,9 @@ export default function RequestsPage() {
   }, []);
 
   const handleReview = async (id: number, decision: 'APPROVED' | 'REJECTED') => {
+    if (!isAdminReviewer) return;
     setReviewing(id);
-    const result = await reviewChangeRequest(id, decision, userId, userRole);
+    const result = await reviewChangeRequest(id, decision, userId, configuredRole);
     if (result.success) {
       setRequests(prev => prev.filter(r => r.id !== id));
     }
@@ -38,21 +42,36 @@ export default function RequestsPage() {
 
   return (
     <div className="screen">
-      <div className="animate-fade-up" style={{ marginBottom: 16 }}>
-        <Link href="/schedule" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600 }}>
+      <div className="animate-fade-up" style={{ marginBottom: 12 }}>
+        <Link href="/schedule" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none', fontWeight: 600, minHeight: 44 }}>
           <ArrowLeft size={15} /> Back to Schedule
         </Link>
       </div>
 
-      <div className="animate-fade-up" style={{ marginBottom: 20 }}>
+      <div className="animate-fade-up" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ClipboardList size={22} color="var(--accent)" />
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>Change Requests</h1>
+          <ClipboardList size={20} color="var(--accent)" />
+          <h1 className="font-display" style={{ fontSize: 21, fontWeight: 700, color: 'var(--text-primary)' }}>Change Requests</h1>
         </div>
-        <p style={{ fontSize: 13, color: 'var(--text-tertiary)', marginTop: 4 }}>
-          Pending student suggestions for review
+        <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', marginTop: 3 }}>
+          Pending timetable suggestions · Role: {configuredRole.replace(/_/g, ' ')}
         </p>
       </div>
+
+      {!isAdminReviewer && (
+        <div style={{
+          padding: '12px 14px',
+          borderRadius: 14,
+          background: 'rgba(245, 158, 11, 0.1)',
+          border: '1px solid rgba(245, 158, 11, 0.3)',
+          fontSize: 12.5,
+          color: 'var(--text-secondary)',
+          marginBottom: 14,
+          lineHeight: 1.5,
+        }}>
+          View-only mode. Approving or rejecting shared timetable changes requires a verified Class Rep or Admin role enforced by Supabase Row-Level Security.
+        </div>
+      )}
 
       {loading && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '40px', gap: 10, color: 'var(--text-tertiary)' }}>
@@ -111,25 +130,27 @@ export default function RequestsPage() {
                 </div>
               )}
 
-              {/* Action buttons */}
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button
-                  onClick={() => handleReview(req.id, 'REJECTED')}
-                  disabled={reviewing === req.id}
-                  style={{ flex: 1, padding: '11px', borderRadius: 'var(--radius-md)', border: '1.5px solid #EF444440', background: '#EF444408', color: '#EF4444', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                >
-                  {reviewing === req.id ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <X size={14} />}
-                  Reject
-                </button>
-                <button
-                  onClick={() => handleReview(req.id, 'APPROVED')}
-                  disabled={reviewing === req.id}
-                  style={{ flex: 2, padding: '11px', borderRadius: 'var(--radius-md)', border: 'none', background: '#10B981', color: 'white', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                >
-                  {reviewing === req.id ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Check size={14} />}
-                  Approve & Apply
-                </button>
-              </div>
+              {/* Action buttons (shown only for admin/class-rep roles; enforced server-side via Supabase RLS) */}
+              {isAdminReviewer && (
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    onClick={() => handleReview(req.id, 'REJECTED')}
+                    disabled={reviewing === req.id}
+                    style={{ flex: 1, minHeight: 44, padding: '10px', borderRadius: 'var(--radius-md)', border: '1.5px solid #EF444440', background: '#EF444408', color: '#EF4444', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  >
+                    {reviewing === req.id ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <X size={14} />}
+                    Reject
+                  </button>
+                  <button
+                    onClick={() => handleReview(req.id, 'APPROVED')}
+                    disabled={reviewing === req.id}
+                    style={{ flex: 2, minHeight: 44, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: '#10B981', color: 'white', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  >
+                    {reviewing === req.id ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Check size={14} />}
+                    Approve &amp; Apply
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}

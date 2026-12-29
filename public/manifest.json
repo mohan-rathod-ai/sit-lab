@@ -1,7 +1,7 @@
 {
-  "name": "ClassFlow AI",
-  "short_name": "ClassFlow",
-  "description": "Student OS — Smart timetable, AI assistant, attendance tracker & exam countdown",
+  "name": "SIT Lab — Buddy AI",
+  "short_name": "SIT Lab",
+  "description": "Your Intelligent Campus Companion by Team Gorkodi — Buddy AI, smart timetable, attendance tracker & exams",
   "start_url": "/home",
   "display": "standalone",
   "orientation": "portrait",
@@ -33,17 +33,17 @@
   ],
   "shortcuts": [
     {
+      "name": "Buddy AI",
+      "short_name": "Buddy AI",
+      "description": "Ask Buddy AI about SIT rules, classes & exams",
+      "url": "/buddy",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Today's Schedule",
       "short_name": "Schedule",
       "description": "View today's classes",
       "url": "/schedule",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Tasks",
-      "short_name": "Tasks",
-      "description": "View pending tasks",
-      "url": "/tasks",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
     },
     {

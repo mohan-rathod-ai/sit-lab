@@ -1,222 +1,300 @@
 /**
- * Client-side AI utility — calls OpenRouter directly.
- * Used in the APK (static export) where server API routes are not available.
- * Falls back automatically through free models if the primary is unavailable.
+ * Client-side AI utility — routes all calls through SIT Lab / Buddy AI backend endpoints.
+ * Provider: OpenRouter only (server-first OPENROUTER_API_KEY, optional user key fallback).
  */
+import type {
+  BuddyLanguage,
+  BuddyModeId,
+  CitationItem,
+  PendingToolAction,
+  VerificationBadgeId,
+} from './buddy-constants';
+import type { MinimizedStudentSnapshot } from './buddy-tools';
 
 export const FREE_FALLBACKS = [
   'meta-llama/llama-3.2-3b-instruct:free',
   'meta-llama/llama-3.1-8b-instruct:free',
   'google/gemma-2-9b-it:free',
   'qwen/qwen3-8b:free',
-  'microsoft/phi-3-mini-128k-instruct:free',
   'deepseek/deepseek-chat-v3-0324:free',
   'mistralai/mistral-small-3.2-24b-instruct:free',
 ];
 
 export interface AIMessage {
-  role: 'user' | 'assistant' | 'system';
+  role: 'user' | 'assistant';
   content: string;
 }
 
-export interface AIResponse {
-  content?: string;
+export interface BuddyStreamMeta {
   modelUsed?: string;
   note?: string;
-  error?: string;
+  keySource?: 'server' | 'user';
+  verificationBadge?: VerificationBadgeId;
+  citations?: CitationItem[];
+  toolsUsed?: string[];
+  pendingActions?: PendingToolAction[];
 }
 
-const TIMEOUT_MS = 20000;
+export interface AIResponse extends BuddyStreamMeta {
+  content?: string;
+  error?: string;
+  needsKey?: boolean;
+}
 
-async function callOpenRouterDirect(
-  apiKey: string,
-  model: string,
-  messages: AIMessage[],
-  systemPrompt: string
-): Promise<{ ok: boolean; content?: string; error?: string; status?: number }> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+export interface ServerBuddyStatus {
+  serverKeyConfigured: boolean;
+  knowledgeBaseConfigured: boolean;
+}
 
+export async function checkServerBuddyStatus(): Promise<ServerBuddyStatus> {
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://pt-sit.vercel.app',
-        'X-Title': 'ClassFlow AI Student Assistant',
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: systemPrompt }, ...messages],
-        max_tokens: 1500,
-        temperature: 0.7,
-      }),
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      const errText = await response.text();
-      let errJson: { error?: { code?: number; message?: string } } = {};
-      try { errJson = JSON.parse(errText); } catch { /* ignored */ }
-      return {
-        ok: false,
-        error: errJson?.error?.message || errText || `HTTP ${response.status}`,
-        status: response.status,
-      };
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content ?? 'No response from AI.';
-    return { ok: true, content };
-  } catch (err: unknown) {
-    clearTimeout(timeoutId);
-    if ((err as Error).name === 'AbortError') {
-      return { ok: false, error: 'Request timed out — model may be busy, try again', status: 0 };
-    }
-    return { ok: false, error: (err as Error).message || 'Network error', status: 0 };
+    const res = await fetch('/api/ai/chat', { method: 'GET', cache: 'no-store' });
+    if (!res.ok) return { serverKeyConfigured: false, knowledgeBaseConfigured: false };
+    const data = await res.json();
+    return {
+      serverKeyConfigured: Boolean(data?.serverKeyConfigured),
+      knowledgeBaseConfigured: Boolean(data?.knowledgeBaseConfigured),
+    };
+  } catch {
+    return { serverKeyConfigured: false, knowledgeBaseConfigured: false };
   }
 }
 
-const DEFAULT_SYSTEM_PROMPT = `You are ClassFlow AI, a smart academic assistant for Mohan Rathod (USN: 1SI24CI035), 
-a 3rd Year Computer Science Engineering student at Siddaganga Institute of Technology (SIT), Tumakuru.
-Currently in Odd Semester 2026-27.
-Key exam dates: I Test Oct 29-31, II Test Dec 14-16, Semester End Exam Jan 2-23 2027.
-Subjects: Data Structures (DS), Java Programming, Computer Organization & Architecture (COA), Operating Systems (OS), Mathematics, and labs.
-
-You help with study planning, explaining CS concepts, tracking tests, attendance management, and motivation.
-Be concise, friendly, and encouraging. Use emojis occasionally for warmth.`;
+export async function checkServerAIStatus(): Promise<boolean> {
+  const status = await checkServerBuddyStatus();
+  return status.serverKeyConfigured;
+}
 
 /**
- * Main AI chat function — tries server API first, falls back to direct OpenRouter call.
- * This ensures it works both in the web app and in the APK.
+ * Send a chat message through hardened /api/ai/chat (protected server-side prompt + tools + RAG).
+ */
+export async function sendBuddyMessage(params: {
+  apiKey?: string;
+  model?: string;
+  messages: AIMessage[];
+  mode?: BuddyModeId;
+  language?: BuddyLanguage;
+  studentContext?: MinimizedStudentSnapshot;
+  attachmentText?: string;
+  imageDataUrl?: string;
+  stream?: boolean;
+  onMeta?: (meta: BuddyStreamMeta) => void;
+  onChunk?: (textSoFar: string, meta?: BuddyStreamMeta) => void;
+  signal?: AbortSignal;
+}): Promise<AIResponse> {
+  const wantStream = Boolean(params.stream && params.onChunk);
+
+  try {
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: params.signal,
+      body: JSON.stringify({
+        apiKey: params.apiKey?.trim() || undefined,
+        model: params.model || undefined,
+        messages: params.messages,
+        mode: params.mode || 'campus',
+        language: params.language || 'auto',
+        studentContext: params.studentContext,
+        attachmentText: params.attachmentText,
+        imageDataUrl: params.imageDataUrl,
+        stream: wantStream,
+      }),
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+
+    if (!res.ok) {
+      let data: { error?: string; needsKey?: boolean } = {};
+      try {
+        data = await res.json();
+      } catch {
+        // non-JSON
+      }
+      return {
+        error: data.error || `Request failed (HTTP ${res.status}).`,
+        needsKey: data.needsKey,
+      };
+    }
+
+    if (wantStream && contentType.includes('text/event-stream') && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let accumulated = '';
+      let meta: BuddyStreamMeta = {};
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payload);
+            if (parsed.meta) {
+              meta = {
+                modelUsed: parsed.modelUsed,
+                note: parsed.note,
+                keySource: parsed.keySource,
+                verificationBadge: parsed.verificationBadge,
+                citations: Array.isArray(parsed.citations) ? parsed.citations : [],
+                toolsUsed: Array.isArray(parsed.toolsUsed) ? parsed.toolsUsed : [],
+                pendingActions: Array.isArray(parsed.pendingActions) ? parsed.pendingActions : [],
+              };
+              params.onMeta?.(meta);
+            } else if (typeof parsed.delta === 'string') {
+              accumulated += parsed.delta;
+              params.onChunk?.(accumulated, meta);
+            } else if (parsed.error) {
+              return { error: parsed.error, content: accumulated || undefined, ...meta };
+            }
+          } catch {
+            // Skip malformed SSE line
+          }
+        }
+      }
+
+      return {
+        content: accumulated || 'No response received.',
+        ...meta,
+      };
+    }
+
+    const data = await res.json();
+    return {
+      content: data.content,
+      modelUsed: data.modelUsed,
+      note: data.note,
+      keySource: data.keySource,
+      verificationBadge: data.verificationBadge,
+      citations: data.citations ?? [],
+      toolsUsed: data.toolsUsed ?? [],
+      pendingActions: data.pendingActions ?? [],
+      error: data.error,
+    };
+  } catch (err: unknown) {
+    if ((err as Error).name === 'AbortError') {
+      return { error: 'Request cancelled.' };
+    }
+    return { error: 'Network error. Check your connection and try again.' };
+  }
+}
+
+/**
+ * Backwards-compatible wrapper used by existing screens (focus timer, URL reader, FloatingAIBot).
  */
 export async function sendAIMessage(
   apiKey: string,
   model: string,
-  messages: AIMessage[],
-  systemPrompt?: string
+  messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>,
+  _ignoredClientSystemPrompt?: string,
+  options?: {
+    stream?: boolean;
+    onChunk?: (textSoFar: string, meta?: { modelUsed?: string; note?: string }) => void;
+    signal?: AbortSignal;
+    mode?: BuddyModeId;
+  }
 ): Promise<AIResponse> {
-  if (!apiKey) {
-    return { error: '⚠️ No API key set. Go to Profile → AI Assistant and paste your OpenRouter key.' };
-  }
+  const safeMessages: AIMessage[] = messages
+    .filter((m): m is AIMessage => m.role === 'user' || m.role === 'assistant');
 
-  const prompt = systemPrompt || DEFAULT_SYSTEM_PROMPT;
-  const requestedModel = model || FREE_FALLBACKS[0];
-  const isFreeModel = requestedModel.endsWith(':free');
-
-  // Try server API route first (works in web/PWA)
-  try {
-    const serverRes = await Promise.race([
-      fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey, model: requestedModel, messages, systemContext: prompt }),
-      }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS + 2000)),
-    ]);
-
-    if (serverRes instanceof Response && serverRes.ok) {
-      const data = await serverRes.json();
-      if (data.content) return { content: data.content, modelUsed: data.modelUsed, note: data.note };
-    }
-  } catch {
-    // Server route failed — fall through to direct call (APK mode)
-  }
-
-  // Direct call to OpenRouter (APK / offline server mode)
-  const result = await callOpenRouterDirect(apiKey, requestedModel, messages, prompt);
-  if (result.ok && result.content) {
-    return { content: result.content, modelUsed: requestedModel };
-  }
-
-  // Try fallbacks for free models
-  const isFallbackable = !result.status || result.status === 404 || result.status === 503 || result.status === 429 || result.status === 0;
-  if (isFreeModel && isFallbackable) {
-    const fallbacks = FREE_FALLBACKS.filter((m) => m !== requestedModel);
-    for (const fallback of fallbacks) {
-      const fb = await callOpenRouterDirect(apiKey, fallback, messages, prompt);
-      if (fb.ok && fb.content) {
-        return {
-          content: fb.content,
-          modelUsed: fallback,
-          note: `⚡ Auto-switched to ${fallback.split('/').pop()} (your selected model was unavailable)`,
-        };
-      }
-      if (fb.status === 401 || fb.status === 403) break;
-      if (fb.status && fb.status !== 404 && fb.status !== 503 && fb.status !== 429 && fb.status !== 0) break;
-    }
-    return { error: '❌ All free models are currently busy. Try again in a moment.' };
-  }
-
-  if (result.status === 401 || result.status === 403) {
-    return { error: '🔑 Invalid API key. Check your OpenRouter key in Profile → AI Assistant.' };
-  }
-
-  return { error: `❌ ${result.error || 'Unknown AI error'}` };
+  return sendBuddyMessage({
+    apiKey,
+    model,
+    messages: safeMessages,
+    mode: options?.mode ?? 'campus',
+    stream: options?.stream,
+    onChunk: options?.onChunk,
+    signal: options?.signal,
+  });
 }
 
-/**
- * Fetch and summarize a URL using the AI bot.
- * Fetches the page content via a CORS proxy, then asks the AI to summarize it.
- */
 export async function fetchAndSummarizeURL(
   url: string,
   apiKey: string,
-  model: string
+  model: string,
+  onChunk?: (textSoFar: string) => void
 ): Promise<AIResponse> {
-  if (!apiKey) {
-    return { error: '⚠️ No API key set. Go to Profile → AI Assistant.' };
-  }
-
-  let pageContent = '';
   try {
-    // Try multiple CORS proxies
-    const proxies = [
-      `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
-      `https://corsproxy.io/?${encodeURIComponent(url)}`,
-    ];
-
-    let fetched = false;
-    for (const proxyUrl of proxies) {
-      try {
-        const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
-        if (res.ok) {
-          const data = await res.json();
-          // allorigins returns { contents: "..." }
-          const html = data.contents || data || '';
-          // Strip HTML tags
-          pageContent = String(html)
-            .replace(/<script[\s\S]*?<\/script>/gi, '')
-            .replace(/<style[\s\S]*?<\/style>/gi, '')
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 4000);
-          fetched = true;
-          break;
-        }
-      } catch { /* try next proxy */ }
+    const extractRes = await fetch('/api/url/summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const extracted = await extractRes.json();
+    if (!extractRes.ok || !extracted?.text) {
+      return { error: extracted?.error || 'Could not fetch that URL.' };
     }
 
-    if (!fetched) {
-      return { error: '❌ Could not fetch that URL. The site may block external access.' };
-    }
+    return sendBuddyMessage({
+      apiKey,
+      model,
+      mode: 'study',
+      messages: [
+        {
+          role: 'user',
+          content: `Summarize this web page from ${extracted.url} into crisp study bullet points and key takeaways.`,
+        },
+      ],
+      attachmentText: String(extracted.text),
+      stream: Boolean(onChunk),
+      onChunk,
+    });
   } catch {
-    return { error: '❌ Failed to fetch the URL. Check if it is accessible.' };
+    return { error: 'Unable to summarize URL. Check the link and try again.' };
   }
+}
 
-  return sendAIMessage(
-    apiKey,
-    model,
-    [
-      {
-        role: 'user',
-        content: `Please summarize the following web page content from ${url}:\n\n${pageContent}`,
-      },
-    ],
-    'You are a helpful assistant that summarizes web pages clearly and concisely for students. Extract key information, main points, and any important data. Format nicely with bullet points.'
-  );
+export async function runAIAnalysis(params: {
+  mode: 'papers' | 'flashcards';
+  subject: string;
+  content: string;
+  apiKey?: string;
+  model?: string;
+}): Promise<AIResponse> {
+  try {
+    const res = await fetch('/api/ai/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return { error: data?.error || `Analysis failed (HTTP ${res.status})`, needsKey: data?.needsKey };
+    }
+    return { content: data.content, modelUsed: data.modelUsed, keySource: data.keySource };
+  } catch {
+    return { error: 'Network error during AI analysis.' };
+  }
+}
+
+export async function submitBuddyFeedback(payload: {
+  sessionId?: string;
+  messageId?: string;
+  rating: 'up' | 'down' | 'report';
+  category?: string;
+  comment?: string;
+  userQuery?: string;
+  assistantExcerpt?: string;
+  verificationBadge?: string;
+  mode?: string;
+}): Promise<{ ok: boolean; stored: boolean }> {
+  try {
+    const res = await fetch('/api/buddy/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    return { ok: Boolean(data?.ok), stored: Boolean(data?.stored) };
+  } catch {
+    return { ok: false, stored: false };
+  }
 }

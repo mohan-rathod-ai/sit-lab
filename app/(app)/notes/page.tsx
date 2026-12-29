@@ -1,385 +1,887 @@
 'use client';
-import { useState, useRef } from 'react';
+
+import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
-  Plus, Pin, PinOff, Trash2, Edit3, Image, Bot,
-  BookOpen, AlertCircle, Star, Bell, Search, X, Check
+  Plus,
+  Search,
+  Pin,
+  Star,
+  Trash2,
+  Pencil,
+  Paperclip,
+  FileText,
+  Download,
+  Share2,
+  Sparkles,
+  Image as ImageIcon,
+  X,
+  Loader2,
 } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
-import { Note } from '@/lib/store';
+import type { Note, NoteAttachment } from '@/lib/store';
+import { SUBJECTS, type SubjectCode } from '@/lib/timetable-data';
+import { sendAIMessage } from '@/lib/ai-client';
+import { CompactHeader } from '@/components/ui/CompactHeader';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
-type NoteCategory = 'homework' | 'important' | 'study' | 'reminder';
-
-const CATEGORIES: { id: NoteCategory; label: string; emoji: string; color: string }[] = [
-  { id: 'homework',  label: 'Homework',  emoji: '📚', color: '#2563EB' },
-  { id: 'important', label: 'Important', emoji: '⭐', color: '#D97706' },
-  { id: 'study',     label: 'Study Note',emoji: '🧠', color: '#7C3AED' },
-  { id: 'reminder',  label: 'Reminder',  emoji: '🔔', color: '#059669' },
+const CATEGORIES: Array<{ id: Note['category'] | 'all' | 'favorites'; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'favorites', label: 'Favorites' },
+  { id: 'study', label: 'Study' },
+  { id: 'homework', label: 'Homework' },
+  { id: 'important', label: 'Important' },
+  { id: 'reminder', label: 'Reminder' },
 ];
 
+const CAT_COLORS: Record<Note['category'], string> = {
+  homework: '#1D5CE5',
+  important: '#EF4444',
+  study: '#10B981',
+  reminder: '#F59E0B',
+};
+
+const MAX_PDF_BYTES = 1_200_000;
+const MAX_IMG_BYTES = 800_000;
+
 export default function NotesPage() {
-  const { data, addNote, updateNote, deleteNote, pinNote } = useApp();
+  const { data, isLoaded, addNote, updateNote, deleteNote, pinNote, toggleFavoriteNote } = useApp();
   const [search, setSearch] = useState('');
-  const [filterCat, setFilterCat] = useState<NoteCategory | 'all'>('all');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
-  const [aiHelp, setAiHelp] = useState<{ noteId: string; loading: boolean; answer: string } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [categoryFilter, setCategoryFilter] = useState<Note['category'] | 'all' | 'favorites'>('all');
+  const [subjectFilter, setSubjectFilter] = useState<string>('all');
 
-  // New note form
-  const [newTitle, setNewTitle] = useState('');
-  const [newContent, setNewContent] = useState('');
-  const [newCategory, setNewCategory] = useState<NoteCategory>('study');
-  const [newImage, setNewImage] = useState<string | undefined>();
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [category, setCategory] = useState<Note['category']>('study');
+  const [subjectId, setSubjectId] = useState<string>('');
+  const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
+  const [pdfAttachment, setPdfAttachment] = useState<NoteAttachment | undefined>(undefined);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const notes = data.notes
-    .filter(n => {
-      const matchSearch = !search || n.title.toLowerCase().includes(search.toLowerCase()) || n.content.toLowerCase().includes(search.toLowerCase());
-      const matchCat = filterCat === 'all' || n.category === filterCat;
-      return matchSearch && matchCat;
-    })
-    .sort((a, b) => {
-      if (a.isPinned && !b.isPinned) return -1;
-      if (!a.isPinned && b.isPinned) return 1;
-      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-    });
+  const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
+  const [aiNote, setAiNote] = useState<Note | null>(null);
+  const [aiResponse, setAiResponse] = useState<string>('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiNeedsKey, setAiNeedsKey] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, noteId?: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const imgInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2400);
+  };
+
+  const subjects = Object.values(SUBJECTS);
+
+  const filteredNotes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...data.notes]
+      .filter((n) => {
+        if (categoryFilter === 'favorites' && !n.isFavorite) return false;
+        if (categoryFilter !== 'all' && categoryFilter !== 'favorites' && n.category !== categoryFilter) {
+          return false;
+        }
+        if (subjectFilter !== 'all' && n.subjectId !== subjectFilter) return false;
+        if (!q) return true;
+        return (
+          n.title.toLowerCase().includes(q) ||
+          n.content.toLowerCase().includes(q) ||
+          (n.subjectId ? (SUBJECTS[n.subjectId]?.shortName || '').toLowerCase().includes(q) : false)
+        );
+      })
+      .sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+  }, [data.notes, search, categoryFilter, subjectFilter]);
+
+  const openNew = () => {
+    setEditingNoteId(null);
+    setTitle('');
+    setContent('');
+    setCategory('study');
+    setSubjectId('');
+    setImageBase64(undefined);
+    setPdfAttachment(undefined);
+    setFormError(null);
+    setEditorOpen(true);
+  };
+
+  const openEdit = (note: Note) => {
+    setEditingNoteId(note.id);
+    setTitle(note.title);
+    setContent(note.content);
+    setCategory(note.category);
+    setSubjectId(note.subjectId || '');
+    setImageBase64(note.imageBase64);
+    setPdfAttachment(note.pdfAttachment);
+    setFormError(null);
+    setEditorOpen(true);
+  };
+
+  const handleSave = () => {
+    if (!title.trim() && !content.trim() && !pdfAttachment && !imageBase64) {
+      setFormError('Add a title, note text, or attachment first.');
+      return;
+    }
+    const payload = {
+      title: title.trim() || 'Untitled Note',
+      content: content.trim(),
+      category,
+      subjectId: (subjectId || undefined) as SubjectCode | undefined,
+      isPinned: editingNoteId ? data.notes.find((n) => n.id === editingNoteId)?.isPinned ?? false : false,
+      isFavorite: editingNoteId ? data.notes.find((n) => n.id === editingNoteId)?.isFavorite ?? false : false,
+      imageBase64,
+      pdfAttachment,
+    };
+
+    if (editingNoteId) {
+      updateNote(editingNoteId, payload);
+      showToast('Note updated');
+    } else {
+      addNote(payload);
+      showToast('Note saved');
+    }
+    setEditorOpen(false);
+  };
+
+  const handlePdfPick = (file: File) => {
+    if (file.type !== 'application/pdf') {
+      setFormError('Please select a PDF file.');
+      return;
+    }
+    if (file.size > MAX_PDF_BYTES) {
+      setFormError('PDF must be under 1.2 MB to store safely offline on this device.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = reader.result as string;
-      if (noteId) {
-        updateNote(noteId, { imageBase64: base64 });
-      } else {
-        setNewImage(base64);
-      }
+      setFormError(null);
+      setPdfAttachment({
+        name: file.name,
+        size: file.size,
+        dataUrl: String(reader.result),
+      });
     };
     reader.readAsDataURL(file);
   };
 
-  const handleAddNote = () => {
-    if (!newTitle.trim()) return;
-    addNote({
-      title: newTitle.trim(),
-      content: newContent.trim(),
-      category: newCategory,
-      isPinned: false,
-      imageBase64: newImage,
-    });
-    setNewTitle(''); setNewContent(''); setNewCategory('study'); setNewImage(undefined);
-    setShowAdd(false);
-  };
-
-  const handleAiHelp = async (note: Note) => {
-    const apiKey = data.settings.aiApiKey;
-    if (!apiKey) {
-      setAiHelp({ noteId: note.id, loading: false, answer: '⚠️ Add your OpenRouter API key in Profile → AI Settings to use AI help.' });
+  const handleImagePick = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setFormError('Please pick a valid image file.');
       return;
     }
-    setAiHelp({ noteId: note.id, loading: true, answer: '' });
+    if (file.size > MAX_IMG_BYTES) {
+      setFormError('Image must be under 800 KB for offline storage.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFormError(null);
+      setImageBase64(String(reader.result));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleShare = async (note: Note) => {
+    const subLabel = note.subjectId ? ` [${SUBJECTS[note.subjectId]?.shortName || note.subjectId}]` : '';
+    const shareText = `${note.title}${subLabel}\n\n${note.content}`;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: note.title, text: shareText });
+        return;
+      } catch {
+        // Fallback to clipboard below if dismissed or unsupported
+      }
+    }
     try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          apiKey,
-          model: data.settings.aiModel,
-          messages: [{ role: 'user', content: `Help me understand and explain this note:\n\nTitle: ${note.title}\n\nContent: ${note.content}` }],
-        }),
-      });
-      const d = await res.json();
-      setAiHelp({ noteId: note.id, loading: false, answer: d.content || d.error || 'No response.' });
+      await navigator.clipboard.writeText(shareText);
+      showToast('Note copied to clipboard');
     } catch {
-      setAiHelp({ noteId: note.id, loading: false, answer: '❌ Failed to connect to AI.' });
+      showToast('Sharing unavailable on this browser');
     }
   };
+
+  const handleAskAI = async (note: Note) => {
+    setAiNote(note);
+    setAiResponse('');
+    setAiNeedsKey(false);
+    setAiLoading(true);
+    const prompt = `Explain and summarize these student study notes concisely with key exam points and 2 practice questions.\n\nTitle: ${note.title}\nSubject: ${note.subjectId || 'General'}\nContent:\n${note.content || '(No body text — attachment only)'}`;
+    const res = await sendAIMessage(
+      data.settings.aiApiKey || '',
+      data.settings.aiModel,
+      [{ role: 'user', content: prompt }],
+      'You are a concise study tutor helping engineering students revise efficiently.',
+      {
+        stream: true,
+        onChunk: (partial) => setAiResponse(partial),
+      }
+    );
+    if (res.error) {
+      setAiResponse(res.error);
+      setAiNeedsKey(Boolean(res.needsKey));
+    } else if (res.content) {
+      setAiResponse(res.content);
+    }
+    setAiLoading(false);
+  };
+
+  const downloadAttachment = (att: NoteAttachment) => {
+    const a = document.createElement('a');
+    a.href = att.dataUrl;
+    a.download = att.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  if (!isLoaded) {
+    return (
+      <div className="screen">
+        <div className="skeleton" style={{ height: 100, borderRadius: 20, marginBottom: 12 }} />
+        <div className="skeleton" style={{ height: 44, borderRadius: 12, marginBottom: 12 }} />
+        <div className="skeleton" style={{ height: 140, borderRadius: 16 }} />
+      </div>
+    );
+  }
 
   return (
     <div className="screen">
-      {/* Header */}
-      <div
-        className="subpage-hero"
-        style={{
-          background:
-            'radial-gradient(circle at 86% 35%, rgba(186, 230, 253, 0.45), transparent 46%), linear-gradient(142deg, #4F7BFF 0%, #1D5CE5 58%, #1341B3 100%)',
-        }}
-      >
-        <div style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
-          <h1 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.12 }}>
-            Notes
-          </h1>
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
-            {data.notes.filter(n => n.category === 'homework').length} homework · {data.notes.length} total saved
-          </p>
-          <div style={{ marginTop: 12 }}>
-            <button
-              id="add-note-btn"
-              onClick={() => setShowAdd(!showAdd)}
-              className="btn-coin"
-              style={{ padding: '7px 14px 7px 14px', fontSize: 12.5 }}
-            >
-              <Plus size={15} strokeWidth={2.6} style={{ transform: showAdd ? 'rotate(45deg)' : 'none', transition: 'transform 0.2s' }} />
-              <span>{showAdd ? 'Close' : 'New Note'}</span>
-            </button>
-          </div>
-        </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/characters/calm.webp"
-          alt=""
-          aria-hidden="true"
-          className="subpage-hero-mascot"
-          style={{ height: 84, marginTop: -8, marginBottom: -6 }}
-          draggable={false}
-        />
-      </div>
+      <CompactHeader
+        eyebrow="Offline Study Library"
+        title="Notes"
+        subtitle={`${data.notes.length} saved · ${data.notes.filter((n) => n.isFavorite).length} favorites`}
+        mascotSrc="/characters/study.webp"
+        action={
+          <button
+            type="button"
+            onClick={openNew}
+            style={{
+              minHeight: 40,
+              padding: '0 13px',
+              borderRadius: 12,
+              background: '#FACC15',
+              color: '#1E293B',
+              border: 'none',
+              fontSize: 12.5,
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              cursor: 'pointer',
+            }}
+          >
+            <Plus size={15} /> New
+          </button>
+        }
+      />
 
-      {/* Add note form */}
-      {showAdd && (
-        <div className="animate-fade-up card" style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>New Note</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <input className="input" placeholder="Title..." value={newTitle} onChange={e => setNewTitle(e.target.value)} autoFocus id="note-title" />
-            <textarea className="input" placeholder="Content... (supports markdown: **bold**, - list, `code`)" value={newContent} onChange={e => setNewContent(e.target.value)} rows={4} style={{ resize: 'vertical' }} id="note-content" />
-            <select className="input" value={newCategory} onChange={e => setNewCategory(e.target.value as NoteCategory)} id="note-category">
-              {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
-            </select>
-
-            {/* Image upload */}
-            <button
-              className="btn-ghost"
-              onClick={() => fileRef.current?.click()}
-              style={{ justifyContent: 'center' }}
-              id="note-image-upload"
-            >
-              <Image size={16} /> {newImage ? '✅ Image added' : 'Add Image'}
-            </button>
-            <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => handleImageUpload(e)} />
-            {newImage && (
-              <div style={{ position: 'relative' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={newImage} alt="preview" style={{ width: '100%', borderRadius: 10, maxHeight: 200, objectFit: 'cover' }} />
-                <button
-                  onClick={() => setNewImage(undefined)}
-                  style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.6)', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button className="btn-ghost" onClick={() => setShowAdd(false)} style={{ flex: 1 }} id="cancel-note">Cancel</button>
-              <button className="btn-primary" onClick={handleAddNote} style={{ flex: 2 }} id="save-note">Save Note</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Search */}
-      <div className="animate-fade-up" style={{ position: 'relative', marginBottom: 14 }}>
-        <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-        <input
-          className="input"
-          placeholder="Search notes..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ paddingLeft: 36 }}
-          id="notes-search"
-        />
-      </div>
-
-      {/* Category filters */}
-      <div className="animate-fade-up" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', marginBottom: 20, paddingBottom: 4 }}>
-        <button
-          onClick={() => setFilterCat('all')}
+      {/* Search + Subject Filter */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div
           style={{
-            padding: '7px 14px', borderRadius: 'var(--radius-pill)', flexShrink: 0,
-            border: `1.5px solid ${filterCat === 'all' ? 'var(--accent)' : 'var(--border)'}`,
-            background: filterCat === 'all' ? 'var(--accent)' : 'var(--bg-surface)',
-            color: filterCat === 'all' ? 'white' : 'var(--text-secondary)',
-            fontSize: 12, fontWeight: 600, cursor: 'pointer',
+            flex: '1 1 200px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            minHeight: 44,
+            padding: '0 12px',
+            borderRadius: 12,
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
           }}
         >
-          📋 All ({data.notes.length})
-        </button>
-        {CATEGORIES.map(c => {
-          const count = data.notes.filter(n => n.category === c.id).length;
+          <Search size={16} color="var(--text-tertiary)" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes or subjects…"
+            style={{
+              flex: 1,
+              background: 'none',
+              border: 'none',
+              outline: 'none',
+              fontSize: 13.5,
+              color: 'var(--text-primary)',
+              fontFamily: 'var(--font-sans)',
+              minWidth: 0,
+            }}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', padding: 4 }}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        <select
+          className="input"
+          value={subjectFilter}
+          onChange={(e) => setSubjectFilter(e.target.value)}
+          aria-label="Filter by subject"
+          style={{ flex: '0 1 160px', minHeight: 44, borderRadius: 12, fontSize: 13 }}
+        >
+          <option value="all">All Subjects</option>
+          {subjects.map((sub) => (
+            <option key={sub.id} value={sub.id}>{sub.shortName}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Category & Favorites Strip */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 6,
+          overflowX: 'auto',
+          paddingBottom: 6,
+          marginBottom: 10,
+          scrollbarWidth: 'none',
+        }}
+      >
+        {CATEGORIES.map((cat) => {
+          const active = categoryFilter === cat.id;
           return (
             <button
-              key={c.id}
-              onClick={() => setFilterCat(c.id)}
+              key={cat.id}
+              type="button"
+              onClick={() => setCategoryFilter(cat.id)}
               style={{
-                padding: '7px 14px', borderRadius: 'var(--radius-pill)', flexShrink: 0,
-                border: `1.5px solid ${filterCat === c.id ? c.color : 'var(--border)'}`,
-                background: filterCat === c.id ? c.color : 'var(--bg-surface)',
-                color: filterCat === c.id ? 'white' : 'var(--text-secondary)',
-                fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                minHeight: 38,
+                padding: '0 13px',
+                borderRadius: 999,
+                border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                background: active ? 'var(--accent)' : 'var(--bg-surface)',
+                color: active ? '#FFFFFF' : 'var(--text-secondary)',
+                fontSize: 12.5,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+                flexShrink: 0,
               }}
             >
-              {c.emoji} {c.label} ({count})
+              {cat.label}
             </button>
           );
         })}
       </div>
 
-      {/* Notes grid */}
-      {notes.length === 0 ? (
-        <div className="animate-fade-up" style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <div style={{ fontSize: 48 }}>📝</div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginTop: 12 }}>No notes yet</div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>Tap + to create your first note</div>
+      {/* Notes Grid */}
+      {filteredNotes.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: '28px 16px' }}>
+          <FileText size={28} color="var(--text-tertiary)" style={{ margin: '0 auto 8px' }} />
+          <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+            No matching notes
+          </div>
+          <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', marginTop: 4 }}>
+            Create a note with text, photos, or a PDF attachment.
+          </p>
         </div>
       ) : (
-        <div className="stagger" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {notes.map(note => {
-            const cat = CATEGORIES.find(c => c.id === note.category)!;
-            const isEditing = editingId === note.id;
-
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            gap: 10,
+          }}
+        >
+          {filteredNotes.map((note) => {
+            const sub = note.subjectId ? SUBJECTS[note.subjectId] : null;
             return (
-              <div key={note.id} className="animate-fade-up" style={{
-                background: 'var(--bg-surface)',
-                border: `1px solid ${note.isPinned ? cat.color + '40' : 'var(--border)'}`,
-                borderRadius: 'var(--radius-lg)',
-                overflow: 'hidden',
-                boxShadow: note.isPinned ? `0 4px 20px ${cat.color}15` : 'none',
-              }}>
-                {/* Note image */}
-                {note.imageBase64 && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={note.imageBase64} alt={note.title} style={{ width: '100%', maxHeight: 180, objectFit: 'cover' }} />
-                )}
-
-                <div style={{ padding: '16px' }}>
-                  {/* Header */}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{
-                          padding: '2px 8px', borderRadius: 'var(--radius-pill)',
-                          background: cat.color + '15', color: cat.color,
-                          fontSize: 10, fontWeight: 700,
-                        }}>
-                          {cat.emoji} {cat.label}
-                        </span>
-                        {note.isPinned && <Pin size={12} color={cat.color} />}
-                      </div>
-                      {isEditing ? (
-                        <input
-                          className="input"
-                          defaultValue={note.title}
-                          onBlur={e => updateNote(note.id, { title: e.target.value })}
-                          style={{ marginTop: 8, fontWeight: 700, fontSize: 15 }}
-                          autoFocus
-                        />
-                      ) : (
-                        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginTop: 6 }}>
-                          {note.title}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Actions */}
-                    <div style={{ display: 'flex', gap: 6, marginLeft: 8 }}>
-                      <button
-                        onClick={() => pinNote(note.id)}
-                        aria-label="Pin note"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: note.isPinned ? cat.color : 'var(--text-tertiary)', padding: 4 }}
-                      >
-                        {note.isPinned ? <PinOff size={15} /> : <Pin size={15} />}
-                      </button>
-                      <button
-                        onClick={() => setEditingId(isEditing ? null : note.id)}
-                        aria-label="Edit note"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: isEditing ? 'var(--accent)' : 'var(--text-tertiary)', padding: 4 }}
-                      >
-                        {isEditing ? <Check size={15} /> : <Edit3 size={15} />}
-                      </button>
-                      <button
-                        onClick={() => deleteNote(note.id)}
-                        aria-label="Delete note"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4 }}
-                        onMouseEnter={e => (e.currentTarget.style.color = '#EF4444')}
-                        onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-tertiary)')}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Content */}
-                  {isEditing ? (
-                    <textarea
-                      className="input"
-                      defaultValue={note.content}
-                      onBlur={e => { updateNote(note.id, { content: e.target.value }); setEditingId(null); }}
-                      rows={4}
-                      style={{ resize: 'vertical', marginBottom: 8 }}
-                    />
-                  ) : (
-                    <div style={{
-                      fontSize: 13,
-                      color: 'var(--text-secondary)',
-                      lineHeight: 1.6,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      marginBottom: note.content ? 12 : 0,
-                    }}>
-                      {note.content}
-                    </div>
-                  )}
-
-                  {/* AI Help */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button
-                      onClick={() => handleAiHelp(note)}
+              <article
+                key={note.id}
+                className="card"
+                style={{
+                  padding: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  borderRadius: 16,
+                  borderColor: note.isPinned ? 'rgba(var(--accent-rgb), 0.35)' : 'var(--border)',
+                }}
+              >
+                {/* Title + Meta */}
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <h2
+                      className="font-display"
                       style={{
-                        display: 'flex', alignItems: 'center', gap: 6,
-                        padding: '6px 12px', borderRadius: 'var(--radius-pill)',
-                        background: 'var(--accent-light)', border: 'none',
-                        color: 'var(--accent)', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                        fontSize: 15,
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        lineHeight: 1.25,
                       }}
                     >
-                      <Bot size={13} />
-                      Ask AI
-                    </button>
-                    <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>
-                      {new Date(note.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                    </span>
-                  </div>
-
-                  {/* AI answer */}
-                  {aiHelp?.noteId === note.id && (
-                    <div style={{
-                      marginTop: 12,
-                      padding: '12px',
-                      background: 'var(--bg-base)',
-                      border: '1px solid var(--accent)20',
-                      borderRadius: 10,
-                      fontSize: 12,
-                      color: 'var(--text-secondary)',
-                      lineHeight: 1.6,
-                      position: 'relative',
-                    }}>
-                      <button
-                        onClick={() => setAiHelp(null)}
-                        style={{ position: 'absolute', top: 6, right: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)' }}
-                      >
-                        <X size={12} />
-                      </button>
-                      <span style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 11 }}>🤖 AI Help: </span>
-                      {aiHelp.loading ? '⏳ Thinking...' : aiHelp.answer}
+                      {note.title}
+                    </h2>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: 'var(--text-tertiary)',
+                        marginTop: 2,
+                      }}
+                    >
+                      <span style={{ color: CAT_COLORS[note.category], fontWeight: 700 }}>
+                        {note.category.toUpperCase()}
+                      </span>
+                      {sub ? ` · ${sub.shortName}` : ''}
+                      {` · ${new Date(note.updatedAt).toLocaleDateString()}`}
                     </div>
-                  )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteNote(note.id)}
+                      aria-label={note.isFavorite ? 'Remove favorite' : 'Mark favorite'}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 9,
+                        border: 'none',
+                        background: 'transparent',
+                        color: note.isFavorite ? '#F59E0B' : 'var(--text-tertiary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Star size={16} fill={note.isFavorite ? '#F59E0B' : 'none'} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => pinNote(note.id)}
+                      aria-label={note.isPinned ? 'Unpin note' : 'Pin note'}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 9,
+                        border: 'none',
+                        background: 'transparent',
+                        color: note.isPinned ? 'var(--accent)' : 'var(--text-tertiary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Pin size={15} fill={note.isPinned ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
                 </div>
-              </div>
+
+                {note.content && (
+                  <p
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 1.5,
+                      color: 'var(--text-secondary)',
+                      whiteSpace: 'pre-wrap',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 4,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {note.content}
+                  </p>
+                )}
+
+                {note.imageBase64 && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={note.imageBase64}
+                    alt={note.title}
+                    style={{
+                      width: '100%',
+                      maxHeight: 140,
+                      objectFit: 'cover',
+                      borderRadius: 10,
+                      border: '1px solid var(--border)',
+                    }}
+                  />
+                )}
+
+                {note.pdfAttachment && (
+                  <button
+                    type="button"
+                    onClick={() => downloadAttachment(note.pdfAttachment!)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-primary)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <Paperclip size={14} color="var(--accent)" />
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {note.pdfAttachment.name}
+                    </span>
+                    <Download size={14} color="var(--text-tertiary)" />
+                  </button>
+                )}
+
+                {/* Action Row */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderTop: '1px solid var(--border)',
+                    paddingTop: 8,
+                    marginTop: 'auto',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleAskAI(note)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      minHeight: 36,
+                      padding: '0 10px',
+                      borderRadius: 9,
+                      border: 'none',
+                      background: 'var(--accent-light)',
+                      color: 'var(--accent)',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Sparkles size={13} /> Ask AI
+                  </button>
+
+                  <div style={{ display: 'flex', gap: 2 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleShare(note)}
+                      aria-label="Share note"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 9,
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--text-secondary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Share2 size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(note)}
+                      aria-label="Edit note"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 9,
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--text-secondary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(note)}
+                      aria-label="Delete note"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 9,
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#EF4444',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      <div style={{ height: 16 }} />
+      {/* Note Editor Modal */}
+      {editorOpen && (
+        <div className="modal-overlay" onClick={() => setEditorOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 480, maxHeight: '88dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
+                {editingNoteId ? 'Edit Note' : 'New Note'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditorOpen(false)}
+                aria-label="Close editor"
+                style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', padding: 6 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <input
+                className="input"
+                placeholder="Note title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                <select
+                  className="input"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as Note['category'])}
+                >
+                  <option value="study">Study</option>
+                  <option value="homework">Homework</option>
+                  <option value="important">Important</option>
+                  <option value="reminder">Reminder</option>
+                </select>
+                <select
+                  className="input"
+                  value={subjectId}
+                  onChange={(e) => setSubjectId(e.target.value)}
+                >
+                  <option value="">General</option>
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.id}>{sub.shortName}</option>
+                  ))}
+                </select>
+              </div>
+
+              <textarea
+                className="input"
+                placeholder="Write your notes here…"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                rows={5}
+                style={{ resize: 'vertical', minHeight: 110 }}
+              />
+
+              {/* Attachments */}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  ref={imgInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImagePick(f);
+                    e.target.value = '';
+                  }}
+                />
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handlePdfPick(f);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => imgInputRef.current?.click()}
+                  style={{
+                    minHeight: 40,
+                    padding: '0 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ImageIcon size={14} /> {imageBase64 ? 'Change Image' : 'Attach Image'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pdfInputRef.current?.click()}
+                  style={{
+                    minHeight: 40,
+                    padding: '0 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Paperclip size={14} /> {pdfAttachment ? 'Change PDF' : 'Attach PDF'}
+                </button>
+              </div>
+
+              {(imageBase64 || pdfAttachment) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {imageBase64 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>Image attached</span>
+                      <button type="button" onClick={() => setImageBase64(undefined)} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer' }}>
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                  {pdfAttachment && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>PDF: {pdfAttachment.name}</span>
+                      <button type="button" onClick={() => setPdfAttachment(undefined)} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer' }}>
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {formError && (
+                <p style={{ fontSize: 12, color: '#EF4444', fontWeight: 600 }}>{formError}</p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSave}
+                style={{
+                  minHeight: 44,
+                  borderRadius: 12,
+                  border: 'none',
+                  background: 'var(--accent)',
+                  color: '#FFFFFF',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  marginTop: 4,
+                }}
+              >
+                {editingNoteId ? 'Save Changes' : 'Save Note'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI Explanation Sheet */}
+      {aiNote && (
+        <div className="modal-overlay" onClick={() => setAiNote(null)}>
+          <div className="modal-card" style={{ maxWidth: 480, maxHeight: '80dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <span className="font-display" style={{ fontSize: 16, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={16} color="var(--accent)" /> AI Summary
+              </span>
+              <button
+                type="button"
+                onClick={() => setAiNote(null)}
+                aria-label="Close AI summary"
+                style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', padding: 6 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 10 }}>{aiNote.title}</div>
+            {aiLoading && !aiResponse ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-secondary)', padding: '16px 0' }}>
+                <Loader2 size={16} className="animate-spin" /> Summarizing…
+              </div>
+            ) : (
+              <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                {aiResponse}
+              </div>
+            )}
+            {aiNeedsKey && (
+              <Link
+                href="/profile/ai"
+                style={{ display: 'inline-block', marginTop: 12, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}
+              >
+                Configure AI Key in Profile →
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete note?"
+        description={`"${deleteTarget?.title || 'This note'}" will be removed from this device.`}
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deleteNote(deleteTarget.id);
+          setDeleteTarget(null);
+          showToast('Note deleted');
+        }}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: 'calc(var(--nav-height) + 14px + env(safe-area-inset-bottom))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'var(--text-primary)',
+            color: 'var(--text-inverse)',
+            padding: '8px 16px',
+            borderRadius: 999,
+            fontSize: 12.5,
+            fontWeight: 600,
+            zIndex: 120,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

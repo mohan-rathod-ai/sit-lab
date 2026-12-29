@@ -1,411 +1,494 @@
 'use client';
-import { useState, useMemo } from 'react';
-import { TrendingUp, AlertTriangle, CheckCircle, Calendar, Bot, Calculator, ChevronRight, Info } from 'lucide-react';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Plus, Minus, RotateCcw, Sparkles, Loader2, X, Trash2 } from 'lucide-react';
 import { useApp } from '@/lib/app-context';
-import { ACADEMIC_CALENDAR_2026_27, daysUntil } from '@/lib/academic-calendar';
+import { SUBJECTS } from '@/lib/timetable-data';
+import { sendAIMessage } from '@/lib/ai-client';
+import { CompactHeader } from '@/components/ui/CompactHeader';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
-interface SubjectAttendance {
-  subjectId: string;
-  subjectName: string;
-  total: number;
-  present: number;
-  percentage: number;
-  color: string;
-}
-
-interface LeaveRecommendation {
-  date: string;
-  reason: string;
-  impact: 'low' | 'medium' | 'high';
-  subjectsAffected: number;
-}
-
-// Best leave dates = days with fewer classes or near holidays
-const BEST_LEAVE_DATES: LeaveRecommendation[] = [
-  { date: '2026-11-13', reason: 'SPANDANA cultural event — attendance may be relaxed', impact: 'low', subjectsAffected: 0 },
-  { date: '2026-11-14', reason: 'SPANDANA Day 2 — cultural program day', impact: 'low', subjectsAffected: 1 },
-  { date: '2026-11-21', reason: 'Parents Meeting day — light academic schedule', impact: 'low', subjectsAffected: 2 },
-  { date: '2026-12-27', reason: 'Start of Preparation Holidays — no regular classes', impact: 'low', subjectsAffected: 0 },
-  { date: '2026-10-24', reason: 'Saturday — minimal classes', impact: 'low', subjectsAffected: 1 },
-  { date: '2026-11-28', reason: 'BoE Meeting day — some periods may be free', impact: 'medium', subjectsAffected: 2 },
-];
-
-const WORST_LEAVE_DATES: LeaveRecommendation[] = [
-  { date: '2026-10-29', reason: '⚠️ I Test begins — CRITICAL! Do not skip', impact: 'high', subjectsAffected: 6 },
-  { date: '2026-10-30', reason: '⚠️ I Test Day 2 — CRITICAL!', impact: 'high', subjectsAffected: 6 },
-  { date: '2026-12-14', reason: '⚠️ II Test begins — CRITICAL!', impact: 'high', subjectsAffected: 6 },
-  { date: '2026-12-26', reason: '⚠️ Last working day — final attendance freeze', impact: 'high', subjectsAffected: 6 },
-  { date: '2026-11-16', reason: '⚠️ I Test evaluation deadline — important', impact: 'medium', subjectsAffected: 4 },
-];
-
-function calcAllowedLeaves(total: number, target: number): number {
-  // To maintain `target`% attendance: present/total >= target/100
-  // Can be absent for: total - ceil(total * target / 100) times
-  const minPresent = Math.ceil(total * target / 100);
-  return Math.max(0, total - minPresent);
+function calcAttendanceAdvice(present: number, total: number, targetPct: number) {
+  const target = targetPct / 100;
+  if (total <= 0) {
+    return { pct: 0, status: 'empty' as const, message: 'Log classes to track attendance' };
+  }
+  const pct = (present / total) * 100;
+  if (pct >= targetPct) {
+    const canSkip = Math.max(0, Math.floor(present / target - total));
+    return {
+      pct,
+      status: 'safe' as const,
+      message:
+        canSkip > 0
+          ? `Safe to skip ${canSkip} class${canSkip === 1 ? '' : 'es'}`
+          : 'On track — attend the next class to keep buffer',
+    };
+  }
+  const needed = Math.max(1, Math.ceil((target * total - present) / (1 - target)));
+  return {
+    pct,
+    status: 'low' as const,
+    message: `Attend next ${needed} class${needed === 1 ? '' : 'es'} to reach ${targetPct}%`,
+  };
 }
 
 export default function AttendancePage() {
-  const { data } = useApp();
-  const [manualData, setManualData] = useState<Record<string, { total: number; present: number }>>(
-    {
-      'COA': { total: 28, present: 24 },
-      'OS':  { total: 26, present: 22 },
-      'Java':{ total: 24, present: 20 },
-      'DS':  { total: 22, present: 19 },
-      'SP':  { total: 20, present: 17 },
-    }
-  );
-  const [aiInsight, setAiInsight] = useState<string | null>(null);
-  const [isLoadingAI, setIsLoadingAI] = useState(false);
-  const [showBest, setShowBest] = useState(true);
-  const [editingSubject, setEditingSubject] = useState<string | null>(null);
+  const { data, isLoaded, setSubjectAttendanceTotal, removeSubjectAttendanceTotal, updateSettings } = useApp();
+  const targetPct = data.settings.targetAttendance || 75;
+  const totals = data.attendanceTotals || {};
 
-  // ─── Circular Progress Ring ───────────────────────────────────────────────────
-  function CircularRing({ percent, color, size = 72 }: { percent: number; color: string; size?: number }) {
-    const r = (size - 8) / 2;
-    const circ = 2 * Math.PI * r;
-    const offset = circ - (percent / 100) * circ;
+  const [newSubjectName, setNewSubjectName] = useState('');
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiNeedsKey, setAiNeedsKey] = useState(false);
+  const [resetKey, setResetKey] = useState<string | null>(null);
+
+  const customSubjectMap = useMemo(() => {
+    const map: Record<string, { name: string; shortName: string; code: string }> = {};
+    for (const cs of data.customSubjects ?? []) {
+      map[cs.id] = { name: cs.name, shortName: cs.shortName, code: cs.code };
+    }
+    return map;
+  }, [data.customSubjects]);
+
+  const subjectKeys = useMemo(() => {
+    const defaults = Object.keys(SUBJECTS);
+    const fromMySubjects = (data.customSubjects ?? []).map((s) => s.id);
+    const fromTotals = Object.keys(totals).filter(
+      (k) => !defaults.includes(k) && !fromMySubjects.includes(k)
+    );
+    return [...defaults, ...fromMySubjects, ...fromTotals];
+  }, [totals, data.customSubjects]);
+
+  const summary = useMemo(() => {
+    const rows = Object.values(totals);
+    const present = rows.reduce((s, r) => s + r.present, 0);
+    const total = rows.reduce((s, r) => s + r.total, 0);
+    return {
+      present,
+      total,
+      pct: total > 0 ? Math.round((present / total) * 1000) / 10 : null,
+    };
+  }, [totals]);
+
+  const bump = (key: string, attended: boolean) => {
+    const cur = totals[key] || { present: 0, total: 0 };
+    setSubjectAttendanceTotal(key, {
+      present: cur.present + (attended ? 1 : 0),
+      total: cur.total + 1,
+    });
+  };
+
+  const updateManual = (key: string, present: number, total: number) => {
+    const safeTotal = Math.max(0, Math.floor(total));
+    const safePresent = Math.max(0, Math.min(safeTotal, Math.floor(present)));
+    setSubjectAttendanceTotal(key, { present: safePresent, total: safeTotal });
+  };
+
+  const handleAddCustom = () => {
+    const label = newSubjectName.trim();
+    if (!label) return;
+    setSubjectAttendanceTotal(label, { present: 0, total: 0 });
+    setNewSubjectName('');
+  };
+
+  const askAIAdvisor = async () => {
+    setAiOpen(true);
+    setAiLoading(true);
+    setAiText('');
+    setAiNeedsKey(false);
+    const breakdown = subjectKeys
+      .map((k) => {
+        const cur = totals[k] || { present: 0, total: 0 };
+        const builtIn = SUBJECTS[k as keyof typeof SUBJECTS];
+        const ov = data.settings.subjectOverrides?.[k];
+        const name = ov?.shortName || builtIn?.shortName || customSubjectMap[k]?.shortName || k;
+        const pct = cur.total > 0 ? ((cur.present / cur.total) * 100).toFixed(1) : '0.0';
+        return `- ${name}: ${cur.present}/${cur.total} (${pct}%)`;
+      })
+      .join('\n');
+
+    const res = await sendAIMessage(
+      data.settings.aiApiKey || '',
+      data.settings.aiModel,
+      [
+        {
+          role: 'user',
+          content: `Target attendance: ${targetPct}%.\nCurrent subject totals:\n${breakdown}\n\nGive a crisp 3–5 bullet recovery and skip-budget plan.`,
+        },
+      ],
+      'You are an academic attendance advisor. Be concise, accurate, and actionable.'
+    );
+    if (res.error) {
+      setAiText(res.error);
+      setAiNeedsKey(Boolean(res.needsKey));
+    } else {
+      setAiText(res.content || 'No advice returned.');
+    }
+    setAiLoading(false);
+  };
+
+  if (!isLoaded) {
     return (
-      <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-        <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-          <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth="6" />
-          <circle
-            cx={size/2} cy={size/2} r={r} fill="none"
-            stroke={color} strokeWidth="6"
-            strokeDasharray={circ} strokeDashoffset={offset}
-            strokeLinecap="round"
-            style={{ transition: 'stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1)' }}
-          />
-        </svg>
-        <div style={{
-          position: 'absolute', inset: 0,
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-        }}>
-          <span style={{ fontSize: size > 60 ? 14 : 11, fontWeight: 800, color, lineHeight: 1 }}>{percent}%</span>
-        </div>
+      <div className="screen">
+        <div className="skeleton" style={{ height: 100, borderRadius: 20, marginBottom: 12 }} />
+        <div className="skeleton" style={{ height: 120, borderRadius: 16 }} />
       </div>
     );
   }
 
-  const target = data.settings.targetAttendance ?? 75;
-
-  const subjectStats: SubjectAttendance[] = useMemo(() => {
-    return Object.entries(manualData).map(([subjectId, d]) => ({
-      subjectId,
-      subjectName: subjectId,
-      total: d.total,
-      present: d.present,
-      percentage: d.total > 0 ? Math.round((d.present / d.total) * 100) : 0,
-      color: d.total > 0 && Math.round((d.present / d.total) * 100) >= target
-        ? '#22C55E' : d.total > 0 && Math.round((d.present / d.total) * 100) >= target - 5
-        ? '#F59E0B' : '#EF4444',
-    }));
-  }, [manualData, target]);
-
-  const overallPercent = useMemo(() => {
-    const totalClasses = Object.values(manualData).reduce((s, d) => s + d.total, 0);
-    const totalPresent = Object.values(manualData).reduce((s, d) => s + d.present, 0);
-    return totalClasses > 0 ? Math.round((totalPresent / totalClasses) * 100) : 0;
-  }, [manualData]);
-
-  const totalClasses = Object.values(manualData).reduce((s, d) => s + d.total, 0);
-  const allowedLeaves = calcAllowedLeaves(totalClasses, target);
-  const actualAbsent = totalClasses - Object.values(manualData).reduce((s, d) => s + d.present, 0);
-  const remainingLeaves = Math.max(0, allowedLeaves - actualAbsent);
-
-  const getAiInsight = async () => {
-    if (!data.settings.aiApiKey) {
-      setAiInsight('⚠️ Add your OpenRouter API key in Profile to get AI-powered attendance advice.');
-      return;
-    }
-    setIsLoadingAI(true);
-    try {
-      const prompt = `You are an academic advisor for ${data.settings.name}, a ${data.settings.year} student at SIT Tumakuru.
-
-Attendance data:
-${subjectStats.map(s => `- ${s.subjectName}: ${s.present}/${s.total} classes = ${s.percentage}%`).join('\n')}
-
-Overall: ${overallPercent}% (Target: ${target}%)
-Remaining allowed leaves before dropping below target: ${remainingLeaves}
-
-Academic Calendar upcoming:
-- I Test: Oct 29-31 (${daysUntil('2026-10-29')} days away)
-- II Test: Dec 14-16
-- Sem End Exam: Jan 2-23, 2027
-
-Give a BRIEF (4-5 bullet points) strategic attendance advice:
-1. Which subject needs urgent attention?
-2. How many more classes can be missed safely?
-3. Best strategy for the upcoming weeks
-4. Warning about upcoming critical dates
-5. One motivational tip
-
-Keep it concise, practical, and friendly.`;
-
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          apiKey: data.settings.aiApiKey,
-          model: data.settings.aiModel,
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      });
-      const d = await res.json();
-      setAiInsight(d.content || 'Could not get AI advice.');
-    } catch {
-      setAiInsight('❌ Could not connect to AI. Check your internet and API key.');
-    }
-    setIsLoadingAI(false);
-  };
-
-  const urgentSubjects = subjectStats.filter(s => s.percentage < target);
-
   return (
-    <div className="screen">
-      {/* Header */}
-      <div className="subpage-hero" style={{ background: 'radial-gradient(circle at 86% 35%, rgba(167, 243, 208, 0.42), transparent 46%), linear-gradient(142deg, #1FA3D4 0%, #1D5CE5 58%, #1648B8 100%)' }}>
-        <div style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0 }}>
-          <h1 className="font-display" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.1rem)', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.12 }}>
-            Attendance Tracker
-          </h1>
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
-            Smart leave advisor &amp; attendance predictor
-          </p>
+    <div className="screen screen-narrow" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <CompactHeader
+        eyebrow="Smart Calculator"
+        title="Attendance"
+        subtitle={
+          summary.pct === null
+            ? `Target ${targetPct}% · Log your counts below`
+            : `${summary.present}/${summary.total} classes · ${summary.pct}% overall`
+        }
+        mascotSrc="/characters/focus.webp"
+        action={
+          <button
+            type="button"
+            onClick={askAIAdvisor}
+            style={{
+              minHeight: 40,
+              padding: '0 11px',
+              borderRadius: 12,
+              background: '#FACC15',
+              color: '#1E293B',
+              border: 'none',
+              fontSize: 12,
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              cursor: 'pointer',
+            }}
+          >
+            <Sparkles size={14} /> Advisor
+          </button>
+        }
+      />
+
+      {/* Overall Summary & Target Slider */}
+      <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase' }}>
+              Overall Attendance
+            </div>
+            <div
+              className="font-display tabular-nums"
+              style={{
+                fontSize: 28,
+                fontWeight: 700,
+                color:
+                  summary.pct === null
+                    ? 'var(--text-primary)'
+                    : summary.pct >= targetPct
+                    ? '#10B981'
+                    : '#EF4444',
+                lineHeight: 1.15,
+              }}
+            >
+              {summary.pct === null ? '—' : `${summary.pct}%`}
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>Goal</div>
+            <div className="font-display tabular-nums" style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)' }}>
+              {targetPct}%
+            </div>
+          </div>
         </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/characters/streak.webp" alt="" aria-hidden="true" className="subpage-hero-mascot" draggable={false} />
+        <input
+          type="range"
+          min={50}
+          max={95}
+          value={targetPct}
+          onChange={(e) => updateSettings({ targetAttendance: Number(e.target.value) })}
+          aria-label="Target attendance percentage"
+          style={{ width: '100%', accentColor: 'var(--accent)' }}
+        />
       </div>
 
-      {/* Overall stats hero */}
-      <div className="animate-fade-up" style={{
-        background: `linear-gradient(135deg, ${overallPercent >= target ? '#059669' : overallPercent >= target - 5 ? '#D97706' : '#DC2626'} 0%, ${overallPercent >= target ? '#10B981' : overallPercent >= target - 5 ? '#F59E0B' : '#EF4444'} 100%)`,
-        borderRadius: 'var(--radius-xl)',
-        padding: '28px 24px',
-        color: 'white',
-        marginBottom: 24,
-        textAlign: 'center',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <div style={{ position: 'absolute', top: -30, right: -30, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
-        <div style={{ fontSize: 56, fontWeight: 900, lineHeight: 1, marginBottom: 8 }}>
-          {overallPercent}%
-        </div>
-        <div style={{ fontSize: 16, opacity: 0.85, fontWeight: 600, marginBottom: 16 }}>
-          Overall Attendance
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 32 }}>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>{remainingLeaves}</div>
-            <div style={{ fontSize: 11, opacity: 0.7 }}>Leaves left</div>
-          </div>
-          <div style={{ width: 1, background: 'rgba(255,255,255,0.2)' }} />
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>{target}%</div>
-            <div style={{ fontSize: 11, opacity: 0.7 }}>Target</div>
-          </div>
-          <div style={{ width: 1, background: 'rgba(255,255,255,0.2)' }} />
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>{actualAbsent}</div>
-            <div style={{ fontSize: 11, opacity: 0.7 }}>Absences</div>
-          </div>
-        </div>
+      {/* Add Custom Subject */}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input
+          className="input"
+          value={newSubjectName}
+          onChange={(e) => setNewSubjectName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleAddCustom()}
+          placeholder="Add custom subject (e.g., Elective)"
+          style={{ flex: 1 }}
+        />
+        <button
+          type="button"
+          onClick={handleAddCustom}
+          disabled={!newSubjectName.trim()}
+          style={{
+            minHeight: 44,
+            padding: '0 14px',
+            borderRadius: 12,
+            border: 'none',
+            background: !newSubjectName.trim() ? 'var(--bg-elevated)' : 'var(--accent)',
+            color: !newSubjectName.trim() ? 'var(--text-tertiary)' : '#FFFFFF',
+            fontWeight: 700,
+            fontSize: 13,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            cursor: !newSubjectName.trim() ? 'not-allowed' : 'pointer',
+          }}
+        >
+          <Plus size={15} /> Add
+        </button>
       </div>
 
-      {/* Urgent warnings */}
-      {urgentSubjects.length > 0 && (
-        <div className="animate-fade-up" style={{ marginBottom: 20 }}>
-          {urgentSubjects.map(s => (
-            <div key={s.subjectId} style={{
-              display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
-              background: '#FEF2F2', border: '1px solid #FCA5A5',
-              borderRadius: 12, marginBottom: 8,
-            }}>
-              <AlertTriangle size={18} color="#EF4444" />
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#DC2626' }}>
-                  {s.subjectName} is at {s.percentage}%
+      {/* Subject Cards */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {subjectKeys.map((key) => {
+          const subject = SUBJECTS[key as keyof typeof SUBJECTS];
+          const customSub = customSubjectMap[key];
+          const ov = data.settings.subjectOverrides?.[key];
+          const label = ov?.shortName || subject?.name || customSub?.name || key;
+          const code = subject?.code || customSub?.code;
+          const cur = totals[key] || { present: 0, total: 0 };
+          const advice = calcAttendanceAdvice(cur.present, cur.total, targetPct);
+          const isCustom = !subject;
+
+          return (
+            <div
+              key={key}
+              className="card"
+              style={{
+                padding: 13,
+                borderRadius: 16,
+                borderColor:
+                  advice.status === 'low'
+                    ? 'rgba(239,68,68,0.38)'
+                    : advice.status === 'safe'
+                    ? 'rgba(16,185,129,0.28)'
+                    : 'var(--border)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{label}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', marginTop: 1 }}>
+                    {[code, `${cur.present} / ${cur.total} classes`].filter(Boolean).join(' · ')}
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: '#B91C1C', marginTop: 2 }}>
-                  Need to attend next {Math.ceil(((target / 100) * (s.total + 10) - s.present))} classes without absence to recover
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <span
+                    className="font-display tabular-nums"
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color:
+                        advice.status === 'low'
+                          ? '#EF4444'
+                          : advice.status === 'safe'
+                          ? '#10B981'
+                          : 'var(--text-tertiary)',
+                    }}
+                  >
+                    {cur.total > 0 ? `${advice.pct.toFixed(1)}%` : '—'}
+                  </span>
+                  {(cur.total > 0 || isCustom) && (
+                    <button
+                      type="button"
+                      onClick={() => setResetKey(key)}
+                      aria-label={`Reset or remove ${label}`}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 9,
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--text-tertiary)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isCustom ? <Trash2 size={14} color="#EF4444" /> : <RotateCcw size={14} />}
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {/* Progress bar */}
+              <div style={{ height: 5, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden', margin: '8px 0 6px' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, advice.pct)}%`,
+                    background:
+                      advice.status === 'low' ? '#EF4444' : advice.status === 'safe' ? '#10B981' : 'var(--accent)',
+                    borderRadius: 999,
+                  }}
+                />
+              </div>
+
+              <div
+                style={{
+                  fontSize: 12,
+                  color:
+                    advice.status === 'low' ? '#EF4444' : advice.status === 'safe' ? '#10B981' : 'var(--text-tertiary)',
+                  fontWeight: 600,
+                  marginBottom: 8,
+                }}
+              >
+                {advice.message}
+              </div>
+
+              {/* Quick + Present / + Absent & direct inputs */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => bump(key, true)}
+                  style={{
+                    flex: '1 1 110px',
+                    minHeight: 40,
+                    borderRadius: 10,
+                    border: 'none',
+                    background: 'rgba(16,185,129,0.14)',
+                    color: '#059669',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Plus size={14} /> Present
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bump(key, false)}
+                  style={{
+                    flex: '1 1 110px',
+                    minHeight: 40,
+                    borderRadius: 10,
+                    border: 'none',
+                    background: 'rgba(239,68,68,0.12)',
+                    color: '#DC2626',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Minus size={14} /> Absent
+                </button>
+                <input
+                  type="number"
+                  min={0}
+                  value={cur.present}
+                  onChange={(e) => updateManual(key, Number(e.target.value), cur.total)}
+                  aria-label={`${label} present count`}
+                  className="tabular-nums"
+                  style={{
+                    width: 58,
+                    minHeight: 40,
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-base)',
+                    color: 'var(--text-primary)',
+                    textAlign: 'center',
+                    fontSize: 12.5,
+                  }}
+                />
+                <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>/</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={cur.total}
+                  onChange={(e) => updateManual(key, cur.present, Number(e.target.value))}
+                  aria-label={`${label} total count`}
+                  className="tabular-nums"
+                  style={{
+                    width: 58,
+                    minHeight: 40,
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-base)',
+                    color: 'var(--text-primary)',
+                    textAlign: 'center',
+                    fontSize: 12.5,
+                  }}
+                />
+              </div>
             </div>
-          ))}
+          );
+        })}
+      </div>
+
+      {/* AI Advisor Modal */}
+      {aiOpen && (
+        <div className="modal-overlay" onClick={() => setAiOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h2 className="font-display" style={{ fontSize: 16.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={16} color="var(--accent)" /> Attendance Recovery Plan
+              </h2>
+              <button type="button" onClick={() => setAiOpen(false)} aria-label="Close advisor" style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', padding: 6 }}>
+                <X size={18} />
+              </button>
+            </div>
+            {aiLoading ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 0', color: 'var(--text-secondary)', fontSize: 13 }}>
+                <Loader2 size={16} className="animate-spin" /> Calculating advice…
+              </div>
+            ) : (
+              <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                {aiText}
+              </div>
+            )}
+            {aiNeedsKey && (
+              <Link href="/profile/ai" style={{ display: 'inline-block', marginTop: 10, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>
+                Configure AI Key in Profile →
+              </Link>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Subject breakdown — ring grid */}
-      <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-        <div className="section-header" style={{ marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: 3, height: 16, borderRadius: 2, background: 'linear-gradient(180deg,var(--accent),#A855F7)' }} />
-            <span className="section-title">Subject Breakdown</span>
-          </div>
-          <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>tap to edit</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          {subjectStats.map(s => {
-            const leaveLeft = Math.max(0, calcAllowedLeaves(s.total, target) - (s.total - s.present));
-            const isEditing = editingSubject === s.subjectId;
-            return (
-              <div
-                key={s.subjectId}
-                className="press-scale"
-                onClick={() => setEditingSubject(isEditing ? null : s.subjectId)}
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: `1px solid ${s.percentage < target ? '#EF444330' : 'var(--border)'}`,
-                  borderRadius: 'var(--radius-md)',
-                  padding: '16px 14px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <CircularRing percent={s.percentage} color={s.color} size={64} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>{s.subjectName}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 6 }}>{s.present}/{s.total} classes</div>
-                    <span style={{
-                      display: 'inline-block',
-                      padding: '2px 8px', borderRadius: 12,
-                      background: leaveLeft > 3 ? '#D1FAE520' : leaveLeft > 0 ? '#FEF3C720' : '#FEE2E220',
-                      color: leaveLeft > 3 ? '#059669' : leaveLeft > 0 ? '#D97706' : '#EF4444',
-                      fontSize: 10, fontWeight: 700,
-                    }}>
-                      {leaveLeft > 0 ? `${leaveLeft} leaves left` : '⚠️ No leaves!'}
-                    </span>
-                  </div>
-                </div>
-                {isEditing && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }} onClick={e => e.stopPropagation()}>
-                    <input
-                      type="number"
-                      value={manualData[s.subjectId]?.present || 0}
-                      onChange={e => setManualData(prev => ({ ...prev, [s.subjectId]: { ...prev[s.subjectId], present: parseInt(e.target.value) || 0 } }))}
-                      style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center', outline: 'none' }}
-                      min={0} max={manualData[s.subjectId]?.total || 100}
-                      placeholder="Present"
-                    />
-                    <span style={{ display: 'flex', alignItems: 'center', color: 'var(--text-tertiary)', fontSize: 14, fontWeight: 700 }}>/</span>
-                    <input
-                      type="number"
-                      value={manualData[s.subjectId]?.total || 0}
-                      onChange={e => setManualData(prev => ({ ...prev, [s.subjectId]: { ...prev[s.subjectId], total: parseInt(e.target.value) || 0 } }))}
-                      style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 12, textAlign: 'center', outline: 'none' }}
-                      min={0} placeholder="Total"
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Leave Advisor */}
-      <div className="animate-fade-up" style={{ marginBottom: 24 }}>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-          <button
-            onClick={() => setShowBest(true)}
-            style={{
-              flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-              border: `1.5px solid ${showBest ? '#22C55E' : 'var(--border)'}`,
-              background: showBest ? '#22C55E15' : 'var(--bg-surface)',
-              color: showBest ? '#22C55E' : 'var(--text-secondary)',
-            }}
-          >
-            ✅ Best Leave Days
-          </button>
-          <button
-            onClick={() => setShowBest(false)}
-            style={{
-              flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-              border: `1.5px solid ${!showBest ? '#EF4444' : 'var(--border)'}`,
-              background: !showBest ? '#EF444415' : 'var(--bg-surface)',
-              color: !showBest ? '#EF4444' : 'var(--text-secondary)',
-            }}
-          >
-            🚫 Worst Leave Days
-          </button>
-        </div>
-
-        <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 12 }}>
-          {showBest ? '💡 AI recommends these dates for taking leave (least attendance impact):' : '⚠️ Never take leave on these dates:'}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {(showBest ? BEST_LEAVE_DATES : WORST_LEAVE_DATES).map(rec => {
-            const days = daysUntil(rec.date);
-            return (
-              <div key={rec.date} style={{
-                display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 16px',
-                background: 'var(--bg-surface)',
-                border: `1px solid ${showBest ? '#22C55E30' : '#EF444430'}`,
-                borderLeft: `4px solid ${showBest ? '#22C55E' : '#EF4444'}`,
-                borderRadius: '0 12px 12px 0',
-              }}>
-                <div style={{ textAlign: 'center', minWidth: 44, flexShrink: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: showBest ? '#22C55E' : '#EF4444' }}>
-                    {new Date(rec.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-tertiary)', marginTop: 2 }}>
-                    {days >= 0 ? `${days}d` : 'Past'}
-                  </div>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.4 }}>
-                    {rec.reason}
-                  </div>
-                  <div style={{ marginTop: 4 }}>
-                    <span style={{
-                      padding: '2px 8px', borderRadius: 'var(--radius-pill)',
-                      background: rec.impact === 'low' ? '#D1FAE5' : rec.impact === 'medium' ? '#FEF3C7' : '#FEE2E2',
-                      color: rec.impact === 'low' ? '#065F46' : rec.impact === 'medium' ? '#92400E' : '#991B1B',
-                      fontSize: 10, fontWeight: 700,
-                    }}>
-                      {rec.impact === 'low' ? '🟢 Low impact' : rec.impact === 'medium' ? '🟡 Medium risk' : '🔴 NEVER skip!'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* AI Advisor */}
-      <div className="animate-fade-up" style={{ marginBottom: 32 }}>
-        <button
-          onClick={getAiInsight}
-          disabled={isLoadingAI}
-          className="btn-primary"
-          style={{ width: '100%', justifyContent: 'center', padding: '16px', fontSize: 15, borderRadius: 'var(--radius-md)', marginBottom: 14 }}
-          id="get-ai-advice-btn"
-        >
-          {isLoadingAI ? '⏳ Getting AI advice...' : '🤖 Get Personalized AI Advice'}
-        </button>
-
-        {aiInsight && (
-          <div style={{
-            padding: '18px',
-            background: 'linear-gradient(135deg, var(--accent-light), #F5F3FF)',
-            border: '1px solid var(--accent)30',
-            borderRadius: 'var(--radius-lg)',
-            fontSize: 13,
-            color: 'var(--text-primary)',
-            lineHeight: 1.7,
-            whiteSpace: 'pre-wrap',
-          }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginBottom: 10, letterSpacing: '0.04em' }}>
-              🤖 AI ATTENDANCE ADVISOR
-            </div>
-            {aiInsight}
-          </div>
-        )}
-      </div>
+      <ConfirmModal
+        open={Boolean(resetKey)}
+        title={resetKey && SUBJECTS[resetKey as keyof typeof SUBJECTS] ? 'Reset attendance count?' : 'Remove custom subject?'}
+        description={
+          resetKey && SUBJECTS[resetKey as keyof typeof SUBJECTS]
+            ? `This resets the logged totals for ${SUBJECTS[resetKey as keyof typeof SUBJECTS].name} back to 0 / 0.`
+            : `Remove "${resetKey}" from your attendance tracker?`
+        }
+        confirmLabel={resetKey && SUBJECTS[resetKey as keyof typeof SUBJECTS] ? 'Reset' : 'Remove'}
+        danger
+        onCancel={() => setResetKey(null)}
+        onConfirm={() => {
+          if (resetKey) {
+            if (SUBJECTS[resetKey as keyof typeof SUBJECTS]) {
+              setSubjectAttendanceTotal(resetKey, { present: 0, total: 0 });
+            } else {
+              removeSubjectAttendanceTotal(resetKey);
+            }
+          }
+          setResetKey(null);
+        }}
+      />
     </div>
   );
 }

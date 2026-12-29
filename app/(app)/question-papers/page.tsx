@@ -2,8 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bookmark, FileText, FolderTree, Loader2, RefreshCw } from 'lucide-react';
+import { Bookmark, FileText, FolderTree, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
 import {
   clearQuestionPapersCache,
   DEFAULT_PAGE_SIZE,
@@ -27,13 +28,16 @@ import {
   PaperListSkeleton,
   QuestionPapersErrorState,
 } from '@/components/question-papers/StatusStates';
-import { MascotBanner } from '@/components/ui/MascotBanner';
+import { CompactHeader } from '@/components/ui/CompactHeader';
+import { useApp } from '@/lib/app-context';
+import { runAIAnalysis } from '@/lib/ai-client';
 
 type ViewMode = 'browse' | 'list' | 'bookmarks';
 
 function QuestionPapersContent() {
   const searchParams = useSearchParams();
   const deepLinkedPaperId = searchParams.get('paper');
+  const { data: appData } = useApp();
 
   // Navigation / mode state
   const [viewMode, setViewMode] = useState<ViewMode>('browse');
@@ -76,10 +80,16 @@ function QuestionPapersContent() {
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
   const [bookmarksErrorKind, setBookmarksErrorKind] = useState<QuestionPaperErrorKind | null>(null);
 
-  // Viewer & toast
+  // Viewer, AI analysis & toast
   const [viewerPaper, setViewerPaper] = useState<QuestionPaper | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiSubject, setAiSubject] = useState('');
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiOutput, setAiOutput] = useState('');
+  const [aiNeedsKey, setAiNeedsKey] = useState(false);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeqRef = useRef(0);
@@ -329,43 +339,105 @@ function QuestionPapersContent() {
     setViewerPaper(paper);
   }, []);
 
+  const handleOpenAnalyzer = () => {
+    const contextPapers = viewMode === 'bookmarks' ? bookmarkedPapers : papers;
+    if (!aiSubject) {
+      const firstSub = contextPapers[0]?.subjectName || filters.department || '';
+      setAiSubject(firstSub === 'all' ? '' : firstSub);
+    }
+    if (!aiInput.trim() && contextPapers.length > 0) {
+      setAiInput(
+        contextPapers
+          .slice(0, 10)
+          .map(
+            (p) =>
+              `- ${p.subjectName} (${p.subjectCode || 'code N/A'}) | ${p.semester} | ${p.examMonth || ''} ${p.examYear || ''}`
+          )
+          .join('\n')
+      );
+    }
+    setAiOpen(true);
+  };
+
+  const handleRunAnalysis = async () => {
+    if (!aiInput.trim() || aiLoading) return;
+    setAiLoading(true);
+    setAiOutput('');
+    setAiNeedsKey(false);
+    const res = await runAIAnalysis({
+      mode: 'papers',
+      subject: aiSubject.trim() || 'Selected Subject',
+      content: aiInput.trim(),
+      apiKey: appData.settings.aiApiKey || undefined,
+      model: appData.settings.aiModel,
+    });
+    if (res.error) {
+      setAiOutput(res.error);
+      setAiNeedsKey(Boolean(res.needsKey));
+    } else {
+      setAiOutput(res.content || 'No analysis returned.');
+    }
+    setAiLoading(false);
+  };
+
   return (
     <div className="screen qp-screen">
-      {/* Page Header — 3D Study Buddy Cobalt Banner */}
-      <MascotBanner
+      {/* Compact 88–120px Header */}
+      <CompactHeader
         eyebrow="SIT Library Catalogue"
         title="Question Papers"
         subtitle={
           facets
-            ? `${facets.total.toLocaleString()} papers across ${facets.departments.length} departments${facets.withPdf > 0 ? ` · ${facets.withPdf.toLocaleString()} PDFs ready` : ''}`
-            : 'Department → Semester → Subject → Exam Year'
+            ? `${facets.total.toLocaleString()} papers · ${facets.departments.length} depts${facets.withPdf > 0 ? ` · ${facets.withPdf.toLocaleString()} PDFs` : ''}`
+            : 'Department → Semester → Subject → Year'
         }
-        mascot="study"
-        variant="indigo"
-        actions={
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            disabled={refreshing}
-            aria-label="Refresh question paper catalogue"
-            title="Refresh catalogue"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 14px',
-              borderRadius: 999,
-              background: 'rgba(255,255,255,0.2)',
-              border: '1px solid rgba(255,255,255,0.32)',
-              color: '#FFFFFF',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: refreshing ? 'wait' : 'pointer',
-            }}
-          >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : undefined} />
-            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
-          </button>
+        mascotSrc="/characters/study.webp"
+        action={
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              onClick={handleOpenAnalyzer}
+              aria-label="AI repeated-question analysis"
+              title="AI Analysis"
+              style={{
+                minHeight: 40,
+                padding: '0 11px',
+                borderRadius: 12,
+                background: '#FACC15',
+                border: 'none',
+                color: '#1E293B',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                cursor: 'pointer',
+              }}
+            >
+              <Sparkles size={14} />
+              <span>AI Map</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={refreshing}
+              aria-label="Refresh question paper catalogue"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                background: 'rgba(255,255,255,0.2)',
+                border: '1px solid rgba(255,255,255,0.3)',
+                color: '#FFFFFF',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: refreshing ? 'wait' : 'pointer',
+              }}
+            >
+              <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
+            </button>
+          </div>
         }
       />
 
@@ -574,6 +646,91 @@ function QuestionPapersContent() {
 
       {/* PDF Viewer Modal */}
       <PDFViewerModal paper={viewerPaper} onClose={() => setViewerPaper(null)} />
+
+      {/* AI Repeated-Question & Syllabus Mapping Modal */}
+      {aiOpen && (
+        <div className="modal-overlay" onClick={() => setAiOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 500, maxHeight: '85dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h2 className="font-display" style={{ fontSize: 16.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={16} color="var(--accent)" /> Repeated Questions &amp; Syllabus Map
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAiOpen(false)}
+                aria-label="Close AI analyzer"
+                style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', padding: 6 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 10 }}>
+              Paste questions or topics from past papers below to identify repeated themes and map them to syllabus modules.
+            </p>
+            <input
+              className="input"
+              placeholder="Subject name (e.g., Operating Systems)"
+              value={aiSubject}
+              onChange={(e) => setAiSubject(e.target.value)}
+              style={{ marginBottom: 8 }}
+            />
+            <textarea
+              className="input"
+              rows={5}
+              placeholder="Paste questions, topics, or paper list here…"
+              value={aiInput}
+              onChange={(e) => setAiInput(e.target.value)}
+              style={{ resize: 'vertical', marginBottom: 10 }}
+            />
+            <button
+              type="button"
+              onClick={handleRunAnalysis}
+              disabled={aiLoading || !aiInput.trim()}
+              style={{
+                width: '100%',
+                minHeight: 44,
+                borderRadius: 12,
+                border: 'none',
+                background: aiLoading || !aiInput.trim() ? 'var(--bg-elevated)' : 'var(--accent)',
+                color: aiLoading || !aiInput.trim() ? 'var(--text-tertiary)' : '#FFFFFF',
+                fontSize: 13.5,
+                fontWeight: 700,
+                cursor: aiLoading || !aiInput.trim() ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              {aiLoading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+              {aiLoading ? 'Analyzing…' : 'Analyze & Map to Syllabus'}
+            </button>
+
+            {aiOutput && (
+              <div
+                style={{
+                  marginTop: 12,
+                  padding: '12px',
+                  borderRadius: 12,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  fontSize: 13,
+                  lineHeight: 1.55,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {aiOutput}
+              </div>
+            )}
+            {aiNeedsKey && (
+              <Link href="/profile/ai" style={{ display: 'inline-block', marginTop: 10, fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>
+                Configure AI Key in Profile →
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification */}
       <AnimatePresence>

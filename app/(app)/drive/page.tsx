@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ExternalLink, FileText, Presentation, Table, Image,
   FolderOpen, Search, Link, Copy, CheckCircle2, Plus
@@ -41,9 +41,23 @@ const QUICK_LINKS = [
 ];
 
 export default function DrivePage() {
-  const [links, setLinks] = useState<DriveLink[]>(() => {
-    try { return JSON.parse(localStorage.getItem('classflow_drive_links') || '[]'); } catch { return []; }
-  });
+  const [links, setLinks] = useState<DriveLink[]>([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    queueMicrotask(() => {
+      try {
+        const stored = window.localStorage.getItem('classflow_drive_links');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) setLinks(parsed);
+        }
+      } catch {
+        // Ignore invalid or blocked localStorage
+      }
+    });
+  }, []);
+
   const [showAdd, setShowAdd] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -54,7 +68,13 @@ export default function DrivePage() {
 
   const saveLinks = (newLinks: DriveLink[]) => {
     setLinks(newLinks);
-    localStorage.setItem('classflow_drive_links', JSON.stringify(newLinks));
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('classflow_drive_links', JSON.stringify(newLinks));
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
+    }
   };
 
   const handleAdd = () => {

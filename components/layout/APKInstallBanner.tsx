@@ -18,8 +18,13 @@ export function APKInstallBanner() {
   const [confettiActive, setConfettiActive] = useState(false);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     // Don't show if already dismissed this session
-    if (sessionStorage.getItem('apk-banner-dismissed')) return;
+    try {
+      if (window.sessionStorage.getItem('apk-banner-dismissed')) return;
+    } catch {
+      // Ignore storage access errors
+    }
 
     const ua = navigator.userAgent.toLowerCase();
     const android = /android/.test(ua);
@@ -54,7 +59,13 @@ export function APKInstallBanner() {
   const handleDismiss = () => {
     setDismissed(true);
     setShow(false);
-    sessionStorage.setItem('apk-banner-dismissed', '1');
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem('apk-banner-dismissed', '1');
+      } catch {
+        // Ignore storage access errors
+      }
+    }
   };
 
   const handleInstall = async () => {

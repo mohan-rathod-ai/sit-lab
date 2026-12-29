@@ -80,9 +80,11 @@ export function useNotificationScheduler() {
       scheduledRef.current.add(key);
 
       // If localStorage says we already sent this one, skip
-      try {
-        if (localStorage.getItem(key) === 'sent') continue;
-      } catch {}
+      if (typeof window !== 'undefined') {
+        try {
+          if (window.localStorage.getItem(key) === 'sent') continue;
+        } catch {}
+      }
 
       const delayMs = (fireMin - nowMin) * 60 * 1000;
       const emoji = SUBJECT_EMOJIS[cls.subjectId] ?? '📚';
@@ -104,7 +106,9 @@ export function useNotificationScheduler() {
             window.focus();
             n.close();
           };
-          try { localStorage.setItem(key, 'sent'); } catch {}
+          if (typeof window !== 'undefined') {
+            try { window.localStorage.setItem(key, 'sent'); } catch {}
+          }
         } catch {}
       }, delayMs);
     }
